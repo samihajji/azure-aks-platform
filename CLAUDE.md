@@ -6,9 +6,11 @@ This file is the authoritative guide for working in this repository. Where it co
 
 **Azure Cloud-Native Platform on AKS** is a portfolio and learning project. It explores Cilium and eBPF networking, Terraform, GitOps with Argo CD, Microsoft Entra Workload ID, managed Azure data services and OpenTelemetry.
 
-- Region: **West Europe (`westeurope`)**.
+- Workload region: **Sweden Central (`swedencentral`)**. Terraform state stays in **North Europe** (`rg-tfstate-neu` / `sttfstateneu001lab`); don't move it. Why: West Europe rejects new tenants, and North Europe offered this subscription no general-purpose VM sizes. See `docs/architecture/README.md`.
+- Subscription: **Pay-As-You-Go** (upgraded from Free Trial; credit until 2026-12-09). Regional quota is 10 vCPU and family quotas vary. Check `az vm list-usage` and `az vm list-skus` before choosing any size. Budget alert: `lab-monthly-100usd`.
 - It's a cost-conscious lab, not a production platform.
-- Nothing has been deployed yet. See `README.md` → Roadmap for current status.
+- Phase 1 (the Cilium sandbox) is complete; Phase 2 hasn't started. See `README.md` → Roadmap for current status.
+- Local-only learning notes (`docs/cilium/*.md` except the README, `docs/cilium/evidence/`, `docs/architecture/*.md` except the README) are git-ignored on purpose. Don't commit them.
 
 ## 2. Scope
 

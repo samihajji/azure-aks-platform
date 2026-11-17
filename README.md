@@ -2,7 +2,20 @@
 
 A cloud-native platform engineering project exploring Cilium and eBPF networking, Terraform, GitOps with Argo CD, Azure Workload Identity, managed Azure services, and OpenTelemetry.
 
-> **Status: early stage.** This repository currently contains the project structure and an analysis of the workload application. No Azure infrastructure, AKS cluster, Cilium installation, Argo CD instance or application deployment exists yet. Everything under *Architecture* describes the intended design, which will change as each part is researched and validated. This is a learning and portfolio project, not a production-ready platform.
+> **Status (November 2026): Phase 1 complete.** The Terraform remote-state backend and the Phase 1 Cilium sandbox (a private AKS cluster with upstream Cilium) were built, studied in eight stages and documented. Phase 2 (the platform cluster, GitOps and the workload) hasn't started. This is a learning and portfolio project, not a production-ready platform.
+
+| Azure infrastructure | Inside the cluster | Cilium datapath |
+|---|---|---|
+| [![Private AKS on Azure](docs/diagrams/azure.png)](docs/diagrams/azure.png) | [![Kubernetes on AKS](docs/diagrams/kubernetes.png)](docs/diagrams/kubernetes.png) | [![How a packet moves with Cilium and eBPF](docs/diagrams/cilium.png)](docs/diagrams/cilium.png) |
+
+## Where to read
+
+If you're here to learn, follow this order. Each README stands on its own.
+
+1. **This page:** goals, phases and the overall design.
+2. **[Terraform](terraform/README.md):** how the Azure side is laid out, then the [remote-state bootstrap](terraform/bootstrap/state-storage/) and the [Cilium sandbox runbook](terraform/environments/cilium-sandbox/README.md) (deploy, private API access over SSH, installing Cilium on BYOCNI, replacing kube-proxy).
+3. **[Cilium lab](docs/cilium/README.md):** the eight stages, what each one showed, and the lessons to know before trying it yourself.
+4. **[Architecture decisions](docs/architecture/README.md):** what's decided, why, and what's still open.
 
 ## Goals
 
@@ -16,26 +29,25 @@ A cloud-native platform engineering project exploring Cilium and eBPF networking
 
 ## Architecture (intended)
 
-Target region: **West Europe** (`westeurope`). One cluster at a time; there is no management cluster.
+Workload region: **Sweden Central** (`swedencentral`); Terraform state lives in North Europe. West Europe restricts new customers, and North Europe didn't offer this subscription the needed VM sizes ([decision record](docs/architecture/README.md)). One cluster at a time; there is no management cluster.
 
-### Phase 1: disposable Cilium learning environment
+### Phase 1: disposable Cilium learning environment (complete)
 
-A private AKS cluster created with **Bring Your Own CNI** (no network plugin preinstalled), running **self-managed upstream Cilium**. Learning objectives:
+A private AKS cluster created with **Bring Your Own CNI** (no network plugin preinstalled), running **self-managed upstream Cilium v1.20.4**, reached only through an SSH tunnel to a jumpbox. What was covered:
 
-- kube-proxy replacement, eBPF service load balancing and BPF maps
-- Hubble flow observability (part of upstream Cilium)
-- same-node and cross-node pod communication
-- VXLAN and Geneve tunnelling
-- identity-based network policies
-- native routing as a separate experiment, within the constraints of the Azure network underlay
-- workstation access to the private AKS API server (method to be decided)
+- installing a CNI on an empty BYOCNI cluster, cluster-pool IPAM and the pod datapath
+- same-node and cross-node pod communication, and VXLAN on the wire (the security identity travels in the tunnel header)
+- Services: Cilium's eBPF load balancing alongside kube-proxy, then **full kube-proxy replacement** with socket-level load balancing
+- identity-based network policy: Kubernetes NetworkPolicy, DNS-aware (`toFQDNs`) and L7 HTTP rules through Envoy
+- eBPF internals: BPF maps, conntrack, identities
+- Hubble flow observability (CLI, Relay and UI)
 
-Known constraints:
+Constraints met along the way:
 
 - Microsoft support doesn't cover CNI-related issues on BYOCNI clusters.
-- Disabling AKS-managed kube-proxy is currently a **preview** feature.
+- Disabling AKS-managed kube-proxy is a **preview** feature, reachable only through a preview API version (done with Terraform's AzAPI provider).
 
-The environment is destroyed once its findings are documented in [`docs/cilium/`](docs/cilium/).
+Not covered: native routing, Geneve, WireGuard. The environment is destroyed after wrap-up. Its findings are in [`docs/cilium/`](docs/cilium/README.md).
 
 ### Phase 2: platform cluster
 
@@ -73,9 +85,9 @@ Where ambiguous resources such as the Application Gateway for Containers instanc
 | Step | Status |
 |---|---|
 | Workload analysis (service map and dependency inventory) | Documented |
-| Repository scaffold | In progress |
-| Terraform remote-state bootstrap | Planned |
-| Phase 1: BYOCNI sandbox and Cilium experiments | Planned |
+| Repository scaffold | Done |
+| Terraform remote-state bootstrap | Done |
+| Phase 1: BYOCNI sandbox and Cilium experiments | Done |
 | Phase 2: platform cluster on Azure CNI Powered by Cilium | Planned |
 | Argo CD bootstrap and self-management handover | Planned |
 | Ingress, TLS and DNS | Planned |
@@ -105,14 +117,19 @@ Each change will be driven by the service source code and tests. None of it has 
 .github/workflows/   CI workflows (planned)
 app/                 Application source; the Astronomy Shop will live in app/astronomy-shop/
 argocd/              Argo CD bootstrap, root application and application definitions (planned)
-terraform/           Remote-state bootstrap, reusable modules and per-environment configurations
+terraform/
+  bootstrap/
+    state-storage/   Remote-state backend (Entra-only storage account in North Europe)
+  modules/
+    jumpbox/         Reusable SSH jumpbox (NSG on the NIC, admin /32 only)
   environments/
-    cilium-sandbox/  Phase 1 disposable cluster
-    platform/        Phase 2 platform cluster
+    cilium-sandbox/  Phase 1 disposable cluster, with its runbook
+    platform/        Phase 2 platform cluster (planned)
 docs/
-  architecture/      Architecture overview and decision status
+  diagrams/          Overview diagrams (Azure, Kubernetes, Cilium)
+  architecture/      Decision status
   decisions/         Architecture decision records
-  cilium/            Phase 1 experiments and findings
+  cilium/            Phase 1 summary, Cilium Helm values and test manifests
   astronomy-shop/    Workload analysis
 scripts/             Helper scripts (planned)
 ```
