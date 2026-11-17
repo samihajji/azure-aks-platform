@@ -2,6 +2,14 @@
 /memory/
 /TASKS.md
 
+# Personal learning notes and raw lab evidence (kept locally, not published).
+# Only the READMEs in these directories are part of the repository.
+/docs/cilium/*.md
+!/docs/cilium/README.md
+/docs/cilium/evidence/
+/docs/architecture/*.md
+!/docs/architecture/README.md
+
 # Local Claude Code configuration
 /.claude/settings.local.json
 
@@ -15,12 +23,29 @@
 !*.tfvars.example
 crash.log
 crash.*.log
+# Saved plans can contain sensitive values
+*.tfplan
+tfplan
+*.plan
+# Terraform override files are local-only
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
 
 # Local secrets and credentials
 .env
 .env.*
 !.env.example
 kubeconfig*
+*.kubeconfig
+.kube/
+# SSH private keys (public *.pub keys are fine but not needed in Git either)
+id_rsa
+id_ed25519
+id_ecdsa
+*-jumpbox
+!*.pub
 *.pem
 *.key
 *.pfx
