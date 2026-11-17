@@ -1,0 +1,24 @@
+# Copy to terraform.tfvars (git-ignored) and fill in the placeholders.
+
+subscription_id = "00000000-0000-0000-0000-000000000000"
+location        = "swedencentral"
+
+kubernetes_version = "1.36" # `az aks get-versions -l swedencentral`
+
+# Checked 2026-11-15 for this subscription in swedencentral:
+#  - offered (az vm list-skus, no NotAvailableForSubscription restriction)
+#  - Dalsv7 family quota 10, regional quota 10
+#  - 4 vCPU / 8 GB meets the AKS system-pool minimums
+system_node_vm_size = "Standard_D4als_v7"
+system_node_count   = 2
+
+enable_jumpbox               = true
+jumpbox_vm_size              = "Standard_D2als_v7" # B-series not offered/without quota here
+jumpbox_disk_controller_type = "NVMe"              # v7 sizes are NVMe-only
+jumpbox_admin_username       = "labadmin"
+
+# Paste the PUBLIC key (cat ~/.ssh/cilium-jumpbox.pub). Never the private key.
+jumpbox_ssh_public_key = "ssh-ed25519 AAAA...replace-me... you@wsl"
+
+# Your current public IPv4 as /32 (e.g. from your router or `curl -4 ifconfig.me`).
+admin_source_cidr = "203.0.113.10/32"
