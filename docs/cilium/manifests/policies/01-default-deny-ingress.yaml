@@ -1,0 +1,10 @@
+# 4.1 Isolate every pod in cilium-lab for ingress; no ingress rules = nothing allowed in.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: cilium-lab
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress

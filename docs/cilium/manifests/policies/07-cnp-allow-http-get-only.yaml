@@ -1,0 +1,32 @@
+# 4.4 CiliumNetworkPolicy with an L7 HTTP rule: client may only send GET / to app=nginx:80 (Envoy-enforced).
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-http-get-only
+  namespace: cilium-lab
+spec:
+  endpointSelector:
+    matchLabels:
+      app: client
+  egress:
+    # 1. DNS to CoreDNS (plain L4 allow; no rules.dns, so no DNS proxy here)
+    - toEndpoints:
+        - matchLabels:
+            "k8s:io.kubernetes.pod.namespace": kube-system
+            "k8s:k8s-app": kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    # 2. L7 HTTP: port 80 to app=nginx is redirected to Envoy; only GET on path "/" is allowed
+    - toEndpoints:
+        - matchLabels:
+            app: nginx
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+          rules:
+            http:
+              - method: "GET"
+                path: "/"

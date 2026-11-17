@@ -1,0 +1,16 @@
+# 4.2 Allow egress on TCP/80 for all pods in cilium-lab.
+# NOTE: no `to:` clause -> TCP/80 to ANY destination (other pods, other namespaces, the internet).
+# Least-privilege version: add `to: [{podSelector: {matchLabels: {app: nginx}}}]`.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-access-to-tcp
+  namespace: cilium-lab
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - ports:
+        - protocol: TCP
+          port: 80

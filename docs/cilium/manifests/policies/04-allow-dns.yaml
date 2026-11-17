@@ -1,0 +1,25 @@
+# 4.2 Allow DNS to CoreDNS. NOTE: this reuses the name "default-deny-egress", so applying it
+# REPLACED policy 03 (same name + namespace = same object) instead of adding a second policy.
+# The egress isolation remained because this object still selects all pods with policyTypes: [Egress].
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-egress
+  namespace: cilium-lab
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+  - to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
+        podSelector:
+          matchLabels:
+            k8s-app: kube-dns
+    ports:
+      - protocol: UDP
+        port: 53
+      - protocol: TCP
+        port: 53

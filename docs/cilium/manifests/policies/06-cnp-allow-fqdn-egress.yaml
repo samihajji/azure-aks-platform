@@ -1,0 +1,30 @@
+# 4.3 CiliumNetworkPolicy: DNS via Cilium's DNS proxy (rules.dns) + TCP/443 only to ifconfig.me.
+apiVersion: "cilium.io/v2"
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-fqdn-egress
+  namespace: cilium-lab
+spec:
+  endpointSelector:
+    matchLabels:
+      app: client
+  egress:
+    # 1. DNS to CoreDNS through Cilium's DNS proxy (needed so toFQDNs can learn name -> IP)
+    - toEndpoints:
+        - matchLabels:
+            "k8s:io.kubernetes.pod.namespace": kube-system
+            "k8s:k8s-app": kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
+    # 2. FQDN egress: TCP/443 only to whatever IPs ifconfig.me resolved to
+    - toFQDNs:
+        - matchName: "ifconfig.me"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

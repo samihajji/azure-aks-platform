@@ -1,0 +1,10 @@
+# 4.2 Isolate every pod in cilium-lab for egress; no egress rules = nothing allowed out (DNS included).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-egress
+  namespace: cilium-lab
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress

@@ -1,0 +1,53 @@
+# Same-node vs cross-node pod connectivity experiment.
+# Node names change when nodes are replaced: check `kubectl get nodes` and update nodeName before applying.
+# nodeName bypasses the scheduler and pins each pod to a specific node.
+# Prerequisite: kubectl create namespace cilium-lab
+apiVersion: v1
+kind: Pod
+metadata:
+  name: client-a
+  namespace: cilium-lab
+  labels:
+    app: client
+spec:
+  nodeName: aks-system-19072528-vmss000000
+  containers:
+    - name: netshoot
+      image: nicolaka/netshoot:v0.13
+      command: ["sh", "-c", "sleep infinity"]
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx-a
+  namespace: cilium-lab
+  labels:
+    app: nginx
+    instance: local
+spec:
+  nodeName: aks-system-19072528-vmss000000
+  containers:
+    - name: nginx
+      image: nginx:1.27
+      ports:
+        - containerPort: 80
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nginx-b
+  namespace: cilium-lab
+  labels:
+    app: nginx
+    instance: remote
+spec:
+  nodeName: aks-system-19072528-vmss000001
+  containers:
+    - name: nginx
+      image: nginx:1.27
+      ports:
+        - containerPort: 80

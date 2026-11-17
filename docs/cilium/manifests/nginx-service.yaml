@@ -1,0 +1,15 @@
+# Stage 3: ClusterIP Service in front of nginx-a (node A) and nginx-b (node B), selected by app=nginx.
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx-service
+  namespace: cilium-lab
+spec:
+  type: ClusterIP
+  selector:
+    app: nginx
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+      protocol: TCP
