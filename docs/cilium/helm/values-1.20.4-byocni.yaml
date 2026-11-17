@@ -1,0 +1,53 @@
+# Cilium v1.20.4 on AKS BYOCNI (cluster aks-cilium-sbx-sdc), first pass.
+# Each value is set explicitly, even where it equals the chart default, so the
+# evidence doesn't depend on defaults that can change between versions.
+# Sources: Cilium v1.20.4 docs (installation/k8s-install-helm.rst, AKS tab;
+# installation/requirements-aks.rst) and install/kubernetes/cilium/values.yaml.
+
+# Required for AKS clusters created with network_plugin = "none".
+aksbyocni:
+  enabled: true
+
+# Cluster-pool IPAM: cilium-operator carves a per-node /24 out of the pool and
+# records it on each CiliumNode (Node.spec.podCIDR stays empty).
+# The pool MUST equal the AKS pod_cidr:
+#  - Primary reason (Microsoft BYOCNI prerequisite): the AKS control plane uses the
+#    pod CIDR for internal traffic routing to pods, even though the custom CNI
+#    assigns pod IPs. This holds with or without kube-proxy.
+#  - Secondary, kube-proxy-only: kube-proxy runs with --cluster-cidr=10.244.0.0/16
+#    --detect-local-mode=ClusterCIDR to decide what counts as local pod traffic.
+# The chart default (10.0.0.0/8) would overlap the VNet 10.40.0.0/16 and the
+# Service range 10.100.0.0/16.
+ipam:
+  mode: cluster-pool
+  operator:
+    clusterPoolIPv4PodCIDRList: ["10.244.0.0/16"]
+    clusterPoolIPv4MaskSize: 24          # 256 addresses per node (> max-pods 110)
+
+# Datapath per Cilium's AKS BYOCNI configuration: encapsulation.
+# Pod-to-pod traffic across nodes is wrapped in VXLAN (UDP 8472) between node
+# IPs, so the Azure VNet only ever sees node addresses.
+routingMode: tunnel
+tunnelProtocol: vxlan
+
+# Stage 7 (Helm rev 3): full kube-proxy replacement. AKS's kube-proxy was removed first
+# (azapi kubeProxyConfig.enabled=false, preview API; see terraform/environments/cilium-sandbox/kube-proxy.tf).
+# Stages 1-6 ran with "false", which per the Cilium v1.20.4 docs still does per-packet
+# ClusterIP load-balancing at the pod's interface; "true" adds socket-level LB and
+# NodePort/LoadBalancer/externalIPs/HostPort.
+kubeProxyReplacement: "true"
+# Direct API server endpoint (private FQDN, resolved by Azure DNS from the nodes): required
+# without kube-proxy, because the kubernetes ClusterIP can't be used to bootstrap the agent.
+# Replace with: az aks show -g <rg> -n <cluster> --query privateFqdn -o tsv
+k8sServiceHost: "<cluster-private-fqdn>.privatelink.swedencentral.azmk8s.io"
+k8sServicePort: 443
+operator:
+  replicas: 2                            # one per node; anti-affinity is the chart default
+
+# Hubble is part of upstream Cilium (no ACNS). Relay and UI are ClusterIP-only (use port-forward).
+hubble:
+  enabled: true
+  relay:
+    enabled: true
+  ui:
+    enabled: true
