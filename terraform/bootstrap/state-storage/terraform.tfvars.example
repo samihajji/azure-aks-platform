@@ -1,0 +1,19 @@
+# Copy this file to terraform.tfvars and replace the example values.
+
+subscription_id = "00000000-0000-0000-0000-000000000000"
+
+location = "northeurope"
+
+resource_group_name = "rg-tfstate-neu"
+
+# Must be globally unique in your Azure environment.
+# Use 3-24 lowercase letters and digits.
+storage_account_name = "stexampletfstate01"
+
+container_name = "tfstate"
+
+tags = {
+  project    = "azure-aks-platform"
+  component  = "tfstate"
+  managed-by = "terraform"
+}
