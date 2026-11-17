@@ -1,75 +1,112 @@
 # Azure Cloud-Native Platform on AKS
 
-A cloud-native platform engineering project exploring Cilium and eBPF networking, Terraform, GitOps with Argo CD, Azure Workload Identity, managed Azure services, and OpenTelemetry.
+A hands-on platform engineering project on Azure Kubernetes Service: **Cilium and eBPF networking, Terraform, GitOps with Argo CD, Microsoft Entra Workload ID, managed Azure services and OpenTelemetry**, built step by step and documented as it goes.
 
-> **Status (November 2026): Phase 1 complete.** The Terraform remote-state backend and the Phase 1 Cilium sandbox (a private AKS cluster with upstream Cilium) were built, studied in eight stages and documented. Phase 2 (the platform cluster, GitOps and the workload) hasn't started. This is a learning and portfolio project, not a production-ready platform.
+![Terraform](https://img.shields.io/badge/Terraform-azurerm%20%2B%20azapi-7B42BC?logo=terraform&logoColor=white)
+![AKS](https://img.shields.io/badge/Azure-AKS%20(private)-0078D4?logo=microsoftazure&logoColor=white)
+![Cilium](https://img.shields.io/badge/Cilium-1.20.4%20upstream-F8C517?logo=cilium&logoColor=black)
+![eBPF](https://img.shields.io/badge/eBPF-kube--proxy%20free-FF6600)
+![Status](https://img.shields.io/badge/Phase%201-complete-2EA043)
+![License](https://img.shields.io/badge/license-Apache--2.0-blue)
 
-| Azure infrastructure | Inside the cluster | Cilium datapath |
+> **Status (November 2026): Phase 1 is complete.** A private AKS cluster running self-managed upstream Cilium was built with Terraform, studied in eight hands-on stages, documented and then destroyed. Phase 2, the long-lived platform cluster, is next. This is a learning and portfolio project, not a production platform.
+
+## In 30 seconds
+
+- **Why:** the platform will run on AKS with **AKS-managed Cilium**. Before relying on a managed CNI, I wanted to understand what it does underneath. So Phase 1 built a disposable cluster with **Bring Your Own CNI** (nodes with no network plugin at all) and installed and operated **upstream Cilium** myself.
+- **How:** everything in **Terraform**. The cluster is **private**: no public API server and no public ingress. The only way in is an SSH tunnel through a jumpbox that accepts a single admin IP, with **Entra ID + Azure RBAC** for authentication.
+- **What it proved:** how pods get networking, how VXLAN carries security identities between nodes, how Services work with and without kube-proxy, how identity-based and L7 policies are enforced, and how Hubble makes all of it visible.
+- **Capstone:** AKS's kube-proxy was removed and **Cilium took over all Service handling in eBPF**, including socket-level load balancing, verified with before/after evidence and Cilium's connectivity test.
+
+## Architecture
+
+### 1. The Azure infrastructure
+
+![Private AKS on Azure: the infrastructure](docs/diagrams/azure.png)
+
+- **Private by default.** The API server is only reachable through a private endpoint inside the VNet. There's no public FQDN and no public ingress.
+- **One way in:** an SSH tunnel to a jumpbox whose NSG allows port 22 from one admin `/32` only. kubectl talks to the private API through that tunnel, with TLS still fully verified.
+- **Egress only** through the AKS load balancer. Terraform state lives in a separate, Entra-only storage account in another region.
+
+### 2. Inside the cluster
+
+![Inside the cluster: Kubernetes on AKS](docs/diagrams/kubernetes.png)
+
+- An Azure-managed control plane and a two-node pool, with a Cilium agent on every node.
+- Pods get IPs from `10.244.0.0/16` (one `/24` per node). Services get virtual IPs from `10.100.0.0/16`.
+- **No kube-proxy:** every Service, from ClusterIP to NodePort, is implemented by Cilium in eBPF.
+
+### 3. How a packet moves with Cilium and eBPF
+
+![How a packet moves with Cilium + eBPF](docs/diagrams/cilium.png)
+
+1. **Socket load balancing:** the Service IP is swapped for a real pod IP once, at `connect()`, before any packet exists.
+2. **Policy by identity:** allow and deny decisions use label-based security identities, not IP addresses.
+3. **VXLAN:** cross-node traffic is encapsulated, and the sender's identity travels inside the tunnel header.
+4. **Hubble** records every flow with its verdict, identities, and HTTP and DNS details.
+
+## What the lab showed
+
+| # | Stage | Key finding |
 |---|---|---|
-| [![Private AKS on Azure](docs/diagrams/azure.png)](docs/diagrams/azure.png) | [![Kubernetes on AKS](docs/diagrams/kubernetes.png)](docs/diagrams/kubernetes.png) | [![How a packet moves with Cilium and eBPF](docs/diagrams/cilium.png)](docs/diagrams/cilium.png) |
+| 1 | Private access and an empty CNI | BYOCNI nodes stay `NotReady` until a CNI exists, and AKS auto-repair reboots, reimages and redeploys them in the meantime. Install the CNI right away. |
+| 2 | Install and pod datapath | Each pod gets a `/32` with the node's `cilium_host` as gateway. Pod ranges live in `CiliumNode`, and identities come from labels. |
+| 3 | VXLAN on the wire | Captured with `tcpdump`: cross-node traffic is VXLAN between node IPs, and **the VNI carries the sender's security identity**. Same-node traffic isn't encapsulated. |
+| 4 | Services alongside kube-proxy | Even with `kubeProxyReplacement=false`, Cilium translated pod → ClusterIP traffic in eBPF: the matching kube-proxy iptables rule counted **0 packets**. |
+| 5 | Network policy | Kubernetes NetworkPolicy, DNS-aware `toFQDNs`, and L7 HTTP rules through Envoy: GET returns 200, POST returns 403. |
+| 6 | Hubble and eBPF internals | Flows show where and why a packet was forwarded or dropped. BPF map contents match the CLI views exactly, and deleting a pod removes its entries on every node. |
+| 7 | **Kube-proxy replacement** | See below. |
+| 8 | Hubble UI | A service map and live flows, served inside the cluster and reached only by port-forward. |
 
-## Where to read
+### The capstone: replacing kube-proxy on AKS
 
-If you're here to learn, follow this order. Each README stands on its own.
+Two owners had to change. **AKS** owns the kube-proxy DaemonSet; **I** own the Cilium installation.
 
-1. **This page:** goals, phases and the overall design.
-2. **[Terraform](terraform/README.md):** how the Azure side is laid out, then the [remote-state bootstrap](terraform/bootstrap/state-storage/) and the [Cilium sandbox runbook](terraform/environments/cilium-sandbox/README.md) (deploy, private API access over SSH, installing Cilium on BYOCNI, replacing kube-proxy).
-3. **[Cilium lab](docs/cilium/README.md):** the eight stages, what each one showed, and the lessons to know before trying it yourself.
-4. **[Architecture decisions](docs/architecture/README.md):** what's decided, why, and what's still open.
+1. Gave Cilium a direct path to the API server (its private FQDN), because the `kubernetes` ClusterIP can't bootstrap the component that implements it.
+2. Disabled AKS-managed kube-proxy with Terraform **AzAPI**, since `azurerm` doesn't expose the setting. **The first apply "succeeded" but changed nothing:** the stable ARM API version silently dropped the preview-only property. Only a `-preview` API version worked. *A green `terraform apply` isn't evidence; the cluster's state is.*
+3. Enabled `kubeProxyReplacement`, then flushed the iptables rules that kube-proxy leaves behind.
+4. **Result:** NodePort, LoadBalancer, externalIPs and HostPort all moved into eBPF. The same `curl` that used to create a Service conntrack entry now created only a plain pod-to-pod one, because the backend was chosen at `connect()`. The application still saw the Service IP. Cilium's connectivity test passed (82 tests).
 
-## Goals
+No performance claims are made anywhere in this repository; nothing was benchmarked.
 
-- **Understand Cilium and eBPF networking in depth** by building, observing and breaking a self-managed installation before relying on a managed one.
-- **Provision Azure infrastructure reproducibly** with Terraform and remote state.
-- **Draw a clear ownership boundary** between Terraform (Azure resources) and Argo CD (everything inside the cluster, including Argo CD itself).
-- **Prefer identity over secrets.** Use Microsoft Entra Workload ID for workload-to-Azure authentication wherever the specific language, SDK and driver support it.
-- **Run a realistic, polyglot workload** whose telemetry shows whether the platform is working.
-- **Back every claim with evidence.** Document the commands, outputs and versions that support each finding.
-- **Keep costs low.** Run in a single region with disposable environments, and tear them down when they're idle.
+## Engineering principles
 
-## Architecture (intended)
+- **Everything as code:** Terraform (`azurerm` plus `azapi` where needed), Helm values and Kubernetes manifests, all in this repo.
+- **Private and least-privilege:** no public API or ingress, local Kubernetes accounts disabled, narrowly scoped role assignments (for example, the control-plane identity gets Network Contributor on the node subnet only).
+- **Identity over secrets:** Entra ID tokens instead of static credentials, and Entra-only access to Terraform state (shared keys disabled).
+- **Evidence over assumptions:** every finding was checked against captured command output and the official Cilium and Microsoft documentation.
+- **Cost-aware:** right-sized VMs within a 10-vCPU quota, a monthly budget alert, clusters stopped when idle, and the sandbox destroyed when finished.
 
-Workload region: **Sweden Central** (`swedencentral`); Terraform state lives in North Europe. West Europe restricts new customers, and North Europe didn't offer this subscription the needed VM sizes ([decision record](docs/architecture/README.md)). One cluster at a time; there is no management cluster.
+## Tech stack
 
-### Phase 1: disposable Cilium learning environment (complete)
+| Area | Phase 1 (done) | Phase 2 (planned) |
+|---|---|---|
+| Cloud | Azure (Sweden Central), Pay-As-You-Go | same |
+| Infrastructure as code | Terraform: azurerm, azapi; remote state in Azure Storage | same |
+| Kubernetes | Private AKS 1.36, BYOCNI | AKS with Azure CNI Powered by Cilium |
+| Networking | Upstream Cilium 1.20.4: VXLAN, eBPF, kube-proxy replacement | AKS-managed Cilium |
+| Policy and L7 | NetworkPolicy, CiliumNetworkPolicy, Envoy | same, plus Gateway API on Application Gateway for Containers |
+| Observability | Hubble (CLI, Relay, UI) | OpenTelemetry |
+| Identity | Entra ID + Azure RBAC, kubelogin | plus Entra Workload ID |
+| Delivery | Helm | Argo CD (GitOps) |
 
-A private AKS cluster created with **Bring Your Own CNI** (no network plugin preinstalled), running **self-managed upstream Cilium v1.20.4**, reached only through an SSH tunnel to a jumpbox. What was covered:
+## What's next: Phase 2
 
-- installing a CNI on an empty BYOCNI cluster, cluster-pool IPAM and the pod datapath
-- same-node and cross-node pod communication, and VXLAN on the wire (the security identity travels in the tunnel header)
-- Services: Cilium's eBPF load balancing alongside kube-proxy, then **full kube-proxy replacement** with socket-level load balancing
-- identity-based network policy: Kubernetes NetworkPolicy, DNS-aware (`toFQDNs`) and L7 HTTP rules through Envoy
-- eBPF internals: BPF maps, conntrack, identities
-- Hubble flow observability (CLI, Relay and UI)
-
-Constraints met along the way:
-
-- Microsoft support doesn't cover CNI-related issues on BYOCNI clusters.
-- Disabling AKS-managed kube-proxy is a **preview** feature, reachable only through a preview API version (done with Terraform's AzAPI provider).
-
-Not covered: native routing, Geneve, WireGuard. The environment is destroyed after wrap-up. Its findings are in [`docs/cilium/`](docs/cilium/README.md).
-
-### Phase 2: platform cluster
-
-A **new** AKS cluster using **Azure CNI Powered by Cilium**, where AKS installs and manages the Cilium lifecycle. Nothing from the sandbox carries over except documentation.
-
-Some capabilities on managed Cilium (container network observability, FQDN filtering, L7 policies) come from **Advanced Container Networking Services (ACNS)**, a separately billed AKS feature. Whether to enable it is an open cost decision. The Phase 1 sandbox doesn't depend on ACNS.
-
-### Platform capabilities (planned)
+A **new** AKS cluster on **Azure CNI Powered by Cilium**, where AKS manages Cilium. Nothing carries over from the sandbox except what was learned.
 
 | Area | Intended approach |
 |---|---|
-| Infrastructure | Terraform with remote state |
-| GitOps | Argo CD, installed initially by Terraform, then handed over to manage itself from Git |
-| Ingress and TLS | Gateway API on Application Gateway for Containers (ALB Controller), TLS at the Gateway, cert-manager |
+| GitOps | Argo CD, installed once by Terraform, then managing itself from Git |
+| Ingress and TLS | Gateway API on Application Gateway for Containers (ALB Controller), cert-manager |
 | DNS | ExternalDNS with Azure DNS |
 | Managed data services | Azure Managed Redis, Azure Event Hubs (Kafka endpoint), Azure Database for PostgreSQL Flexible Server |
 | Workload identity | Microsoft Entra Workload ID |
-| Network security | Cilium network policies; Hubble |
-| Observability | OpenTelemetry, starting from the application's existing instrumentation |
-| Optional | Service-mesh experiments with Cilium |
+| Observability | OpenTelemetry, starting from the workload's own instrumentation |
 
-### Ownership boundary
+On managed Cilium, features such as container network observability, FQDN filtering and L7 policies come from **Advanced Container Networking Services (ACNS)**, a separately billed AKS feature. Whether to enable it is an open cost decision.
+
+<details>
+<summary><b>Ownership boundary: Terraform vs Argo CD</b></summary>
 
 | Owned by Terraform | Owned by Argo CD (after handover) |
 |---|---|
@@ -80,15 +117,17 @@ Some capabilities on managed Cilium (container network observability, FQDN filte
 
 Where ambiguous resources such as the Application Gateway for Containers instance belong is still an open question.
 
+</details>
+
 ## Roadmap
 
 | Step | Status |
 |---|---|
 | Workload analysis (service map and dependency inventory) | Documented |
-| Repository scaffold | Done |
-| Terraform remote-state bootstrap | Done |
-| Phase 1: BYOCNI sandbox and Cilium experiments | Done |
-| Phase 2: platform cluster on Azure CNI Powered by Cilium | Planned |
+| Repository scaffold | ✅ Done |
+| Terraform remote-state bootstrap | ✅ Done |
+| Phase 1: BYOCNI sandbox and Cilium experiments | ✅ Done |
+| Phase 2: platform cluster on Azure CNI Powered by Cilium | Next |
 | Argo CD bootstrap and self-management handover | Planned |
 | Ingress, TLS and DNS | Planned |
 | Managed Azure dependencies and Workload ID | Planned |
@@ -111,7 +150,18 @@ Each change will be driven by the service source code and tests. None of it has 
 - [Overview](docs/astronomy-shop/overview.md): what the shop does and why it suits this platform
 - [Service map](docs/astronomy-shop/service-map.md): every component, its interfaces, dependencies and configuration, plus the open migration decisions
 
-## Repository layout
+## Go deeper
+
+Each of these pages stands on its own:
+
+1. **[Cilium lab summary](docs/cilium/README.md):** the eight stages, what each one showed, and the lessons to know before trying it yourself.
+2. **[Sandbox Terraform and runbook](terraform/environments/cilium-sandbox/README.md):** deploying the cluster, private API access over SSH, installing Cilium on BYOCNI, and the step-by-step kube-proxy replacement.
+3. **[Terraform overview](terraform/README.md):** the remote-state bootstrap, the jumpbox module and the environments.
+4. **[Architecture decisions](docs/architecture/README.md):** what's decided, why (including the region choice), and what's still open.
+5. **Run it yourself:** [Cilium Helm values](docs/cilium/helm/values-1.20.4-byocni.yaml) and [test manifests](docs/cilium/manifests/).
+
+<details>
+<summary><b>Repository layout</b></summary>
 
 ```text
 .github/workflows/   CI workflows (planned)
@@ -136,12 +186,8 @@ scripts/             Helper scripts (planned)
 
 Directories marked *planned* appear when they get their first content.
 
-## Cost approach
-
-- The Phase 1 cluster is disposable, and environments are destroyed when idle.
-- SKUs and tiers are chosen for a learning lab, and each choice is documented with its trade-offs.
-- No cost figures are claimed here. Pricing is checked against Azure's own pricing pages when each service is introduced.
+</details>
 
 ## Licence
 
-Unless otherwise indicated, original project materials are licensed under the [Apache License 2.0](LICENSE). The Astronomy Shop application retains its upstream licensing and notices.
+Unless otherwise indicated, original project materials are licensed under the [Apache License 2.0](LICENSE). The Astronomy Shop application retains its upstream licensing and notices. The diagrams use the Cilium logo from the [CNCF artwork repository](https://github.com/cncf/artwork) and the Hubble logo from [cilium/hubble](https://github.com/cilium/hubble) (Apache-2.0); both are trademarks of their respective owners.
