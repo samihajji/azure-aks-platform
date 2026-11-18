@@ -1,6 +1,6 @@
 # The Astronomy Shop
 
-> **Provenance.** This analysis describes the application source at fork commit [`85c2cb25`](https://github.com/samimassoud/opentelemetry-demo/commit/85c2cb253ae3519ef2b3a02984c32614106de5ea) (`samimassoud/opentelemetry-demo`, based on upstream release `3.1.0` of [`open-telemetry/opentelemetry-demo`](https://github.com/open-telemetry/opentelemetry-demo)). Paths are relative to the application root: `opentelemetry-demo/` in the current workspace, `app/astronomy-shop/` once the source is imported into this repository.
+> **Provenance.** This analysis describes the application source at fork commit [`85c2cb25`](https://github.com/samihajji/opentelemetry-demo/commit/85c2cb253ae3519ef2b3a02984c32614106de5ea) (`samihajji/opentelemetry-demo`, based on upstream release `3.1.0` of [`open-telemetry/opentelemetry-demo`](https://github.com/open-telemetry/opentelemetry-demo)). Paths are relative to the application root: `opentelemetry-demo/` in the current workspace, `app/astronomy-shop/` once the source is imported into this repository.
 
 The component-level detail is in [service-map.md](service-map.md).
 
