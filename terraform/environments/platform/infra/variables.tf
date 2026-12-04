@@ -168,7 +168,7 @@ variable "enable_postgres" {
 
 variable "enable_eventhubs" {
   type        = bool
-  description = "Event Hubs Standard with the Kafka endpoint (checkout, accounting, fraud-detection). Private endpoint only, Entra-only auth."
+  description = "Event Hubs Standard with the Kafka endpoint (checkout produces, accounting consumes). Private endpoint only, Entra-only auth."
   default     = false
 }
 

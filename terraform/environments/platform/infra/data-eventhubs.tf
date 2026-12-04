@@ -27,7 +27,7 @@ resource "azurerm_eventhub" "orders" {
 
 # Kafka consumer groups must exist as Event Hubs consumer groups.
 resource "azurerm_eventhub_consumer_group" "consumers" {
-  for_each = var.enable_eventhubs ? toset(["accounting", "fraud-detection"]) : toset([])
+  for_each = var.enable_eventhubs ? toset(["accounting"]) : toset([])
 
   name                = each.value
   namespace_name      = azurerm_eventhub_namespace.this[0].name
