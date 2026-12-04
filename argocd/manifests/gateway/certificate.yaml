@@ -1,6 +1,7 @@
 # One certificate for the apex and every first-level subdomain, used by both
 # HTTPS listeners of the Gateway. Issued by staging until the chain is proven,
 # then switched to letsencrypt-prod in Git (production has strict rate limits).
+# Staging proven on 2026-12-04 (DNS-01 via Workload ID, apex + wildcard SANs).
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -13,4 +14,4 @@ spec:
     - "*.my-azure-shop.co"
   issuerRef:
     kind: ClusterIssuer
-    name: letsencrypt-staging
+    name: letsencrypt-prod
