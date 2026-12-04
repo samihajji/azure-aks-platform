@@ -6,13 +6,13 @@ GitOps configuration for the platform cluster. Since 2026-12-04, Argo CD manages
 
 | Path | Purpose |
 |---|---|
-| `projects/` | AppProjects (`platform`, later `workloads`) |
 | `apps/` | One Application per platform component and workload. `apps/root.yaml` is the root Application: Terraform applies that file once on Day 0, and afterwards it manages its own definition from this directory. `cilium.yaml` and `argocd.yaml` adopt the Day-0 Helm releases |
 | `values/<component>/values.yaml` | Our Helm values for each upstream chart. **The same files** are read by Terraform on Day 0 and by Argo CD afterwards |
 | `values/<component>/values-env.yaml` | Per-cluster, non-secret facts a chart needs (for example Cilium's `k8sServiceHost`, the private API FQDN) |
-| `manifests/<component>/` | Plain manifests: ASO identity resources, Gateways and HTTPRoutes, ClusterIssuers, network policies |
+| `manifests/<component>/` | Plain manifests: namespaces, Gateways and HTTPRoutes, ClusterIssuers, ExternalDNS config |
+| `charts/azure-workload-identity/` | In-repo chart rendering ASO identity resources (identity, federated credential, role assignments, Redis access policies) |
 
-`projects/` and `manifests/` are created with their first content. Until then the Day-0 Applications use the `default` project.
+Every Application uses the `default` project; dedicated AppProjects aren't written yet.
 
 ## Day 0 → GitOps handover
 

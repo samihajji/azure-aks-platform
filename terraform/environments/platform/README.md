@@ -2,7 +2,7 @@
 
 The long-lived platform cluster: a **private AKS cluster with Bring Your Own CNI**, on which upstream **Cilium 1.20.5** (kube-proxy replacement, WireGuard, Hubble, Gateway API) is installed by Terraform on Day 0 and then managed by Argo CD. The API server is reached only through **Azure Bastion**.
 
-> **Status (2026-12-04): deployed.**
+> **Status (2026-12-04): deployed, verified, then destroyed the same night** (two destroy runs; see [the platform guide](../../../docs/platform/README.md#15-cost-destroy-and-redeploy)). The state backend is kept; the history below describes the deployment.
 > - `infra/` is applied: 25 resources, 28 min.
 > - `bootstrap/` installed Cilium 1.20.5, Argo CD 3.6.3 and the root Application (3 min), then **handed them over to Argo CD**. Its state is now empty; the Day-0 configuration is kept at tag `platform-day0`.
 > - Verified on the cluster: kube-proxy absent, Cilium kube-proxy replacement active, WireGuard encrypting cross-node pod traffic (packet captures), Hubble flows.
@@ -33,7 +33,7 @@ Both use the existing Entra-only backend `sttfstateneu001lab/tfstate` in North E
                                                      │    ├─ node 2 ┘ BYOCNI, no kube-proxy
                                                      │    └─ private endpoint for the API server
                                                      │       (privatelink.swedencentral.azmk8s.io, AKS-managed zone)
-                                                     ├─ (reserved) snet-postgres 10.50.2.0/28, snet-private-endpoints 10.50.3.0/27
+                                                     ├─ snet-postgres 10.50.2.0/28 (delegated), snet-private-endpoints 10.50.3.0/27 (enable_* toggles)
  crplatformsdc.azurecr.io  (ACR Basic; kubelet AcrPull)
  my-azure-shop.co          (Azure DNS zone; delegated at the registrar)
 ```
@@ -50,8 +50,8 @@ Both use the existing Entra-only backend `sttfstateneu001lab/tfstate` in North E
 | `dns.tf` | Public DNS zone `my-azure-shop.co` | ExternalDNS and cert-manager manage records inside it later |
 | `data-network.tf` | `snet-postgres` (delegated, /28), `snet-private-endpoints` (/27), private DNS zones `privatelink.redis.azure.net`, `privatelink.servicebus.windows.net`, `platform-sdc.private.postgres.database.azure.com`, linked to the VNet | Every data service is private; pods reach them through the node |
 | `data-redis.tf` | Azure Managed Redis `Balanced_B0`, no HA, public access off, access keys off (Entra only), private endpoint | cart (`enable_redis`) |
-| `data-postgres.tf` | PostgreSQL Flexible Server `B_Standard_B1ms`, v17, VNet-integrated, password auth off, Entra admin = operator, database `astronomy_db`, `pg_stat_statements` allowed | product-catalog, accounting (`enable_postgres`) |
-| `data-eventhubs.tf` | Event Hubs Standard (Kafka endpoint), local/SAS auth off, public access off, private endpoint, hub `orders`, consumer groups | checkout, accounting, fraud-detection (`enable_eventhubs`) |
+| `data-postgres.tf` | PostgreSQL Flexible Server `GP_Standard_D2ds_v5` (intended `B_Standard_B1ms`; burstable capacity was unavailable on 2026-12-04), v17, VNet-integrated, password auth off, Entra admin = operator, database `astronomy_db`, `pg_stat_statements` allowed | product-catalog, accounting (`enable_postgres`) |
+| `data-eventhubs.tf` | Event Hubs Standard (Kafka endpoint), local/SAS auth off, public access off, private endpoint, hub `orders`, consumer group `accounting` | checkout produces, accounting consumes (`enable_eventhubs`) |
 | `identity-aso.tf` | ASO controller identity and its constrained permissions (see the file header), including Event Hubs data roles and a custom role limited to Redis access-policy assignments | ASO creates the workload identities from Git |
 
 AKS also creates `rg-platform-sdc-nodes` (VM scale set, load balancer, egress public IP, the API private DNS zone, the kubelet identity). Don't manage that group yourself.
@@ -71,8 +71,8 @@ AKS also creates `rg-platform-sdc-nodes` (VM scale set, load balancer, egress pu
 | `10.50.0.0/16` | VNet (distinct from the sandbox's `10.40.0.0/16`) |
 | `10.50.0.0/24` | AKS nodes and the API private endpoint |
 | `10.50.1.0/26` | `AzureBastionSubnet` (name and /26 minimum are mandatory) |
-| `10.50.2.0/28` | Reserved: PostgreSQL Flexible Server (delegated subnet) |
-| `10.50.3.0/27` | Reserved: private endpoints (Managed Redis) |
+| `10.50.2.0/28` | PostgreSQL Flexible Server (delegated subnet, with `enable_postgres`) |
+| `10.50.3.0/27` | Private endpoints: Managed Redis, Event Hubs |
 | `10.244.0.0/16` | Pod CIDR (AKS `pod_cidr` = Cilium cluster-pool) |
 | `10.100.0.0/16`, `10.100.0.10` | Services, CoreDNS |
 
@@ -213,7 +213,7 @@ kubectl -n $NS run pg-setup --rm -i --restart=Never --image=docker.io/library/po
 | ACR Basic | $0.1666/day | Always |
 | Azure DNS zone | not retrieved (about $0.50 per zone per month) | Always |
 
-That comes to about **$0.71/h while working** (≈$17/day) and about **$0.05/h overnight** with the cluster stopped and Bastion removed, excluding the load balancer and DNS. The managed data services add to the always-on cost: Managed Redis `Balanced_B0` about $0.017/h, PostgreSQL B1ms about $0.02/h plus storage (compute can be stopped), Event Hubs Standard 1 TU about $0.03/h, plus private endpoints and private DNS zones. Each can be removed with its `enable_*` toggle. Budget alert: `lab-monthly-100usd`.
+That comes to about **$0.71/h while working** (≈$17/day) and about **$0.05/h overnight** with the cluster stopped and Bastion removed, excluding the load balancer and DNS. The managed data services add to the always-on cost: Managed Redis `Balanced_B0` about $0.017/h, PostgreSQL about $0.19/h on `GP_Standard_D2ds_v5` (B1ms would be about $0.02/h) plus storage (compute can be stopped), Event Hubs Standard 1 TU about $0.03/h, plus private endpoints and private DNS zones. Each can be removed with its `enable_*` toggle. Budget alert: `lab-monthly-100usd`.
 
 ## Limitations and support boundary
 

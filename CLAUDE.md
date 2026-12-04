@@ -10,7 +10,7 @@ This file is the authoritative guide for working in this repository. Where it co
 - Subscription: **Pay-As-You-Go** (upgraded from Free Trial; credit until 2026-12-09). Regional quota is 10 vCPU and family quotas vary. Check `az vm list-usage` and `az vm list-skus` before choosing any size. Budget alert: `lab-monthly-100usd`.
 - It's a cost-conscious lab, not a production platform.
 - **Story of the repo:** Phase 1 (the Cilium sandbox, conceptually "phase 0") was built to understand upstream Cilium/eBPF on AKS BYOCNI. Phase 2 (the platform) builds a full platform on that same upstream Cilium foundation: understand the technology first, then build around it. Both live in this repo on purpose: the sandbox shows depth, the platform shows breadth, and the platform reuses the sandbox's foundation (state backend, Terraform conventions, Cilium values and lessons, policy manifests).
-- **Status:** Phase 1 is complete and was destroyed on 2026-11-17. Phase 2's plan was approved on 2026-11-29 (ADRs 0001–0006 in `docs/decisions/`). On 2026-12-04 the platform cluster was deployed (`platform/infra`), bootstrapped, and handed over to Argo CD (the `platform/bootstrap` state is empty). The same day, the add-ons (Gateway API, cert-manager, ASO, ExternalDNS) and the Astronomy Shop went live, with Managed Redis, PostgreSQL and Event Hubs on Entra-only auth. Next: network policies, ADRs for ASO, data services and routing, and the plan-only Terraform workflow. See `README.md` → Roadmap.
+- **Status:** Phase 1 is complete and was destroyed on 2026-11-17. Phase 2's plan was approved on 2026-11-29 (ADRs 0001–0006 in `docs/decisions/`). On 2026-12-04 the platform cluster was deployed (`platform/infra`), bootstrapped, and handed over to Argo CD (the `platform/bootstrap` state is empty). The same day, the add-ons (Gateway API, cert-manager, ASO, ExternalDNS) and the Astronomy Shop went live, with Managed Redis, PostgreSQL and Event Hubs on Entra-only auth. **The whole Azure environment was then destroyed that night** (state backend kept); `docs/platform/README.md` explains the build and how to bring it back. Next: network policies, ADRs for ASO, data services and routing, and the plan-only Terraform workflow. See `README.md` → Roadmap.
 - **Handoff notes** for a fresh session: `memory/HANDOFF-cilium-sandbox-to-platform.md` (local, git-ignored).
 - Local-only learning notes (`docs/cilium/*.md` except the README, `docs/cilium/evidence/`, `docs/architecture/*.md` except the README, `docs/platform/*.md` except the README, `docs/platform/evidence/`) are git-ignored on purpose. Don't commit them. The Phase 2 journal is `docs/platform/platform-lab-runthrough.md` (local): append to it at every step.
 
@@ -58,7 +58,7 @@ Don't reintroduce out-of-scope items, even if older notes mention them, unless t
 - **Terraform `platform/infra` owns Azure resources**:
   - resource groups, networking, AKS, Bastion, ACR
   - managed data services, DNS zones
-  - the **bootstrap identities** only: the ASO controller identity, the kubelet's AcrPull, and the plan-only CI identity
+  - the **bootstrap identities** only: the ASO controller identity, the kubelet's AcrPull, and, once written, the plan-only CI identity
   - remote state
 - **Terraform `platform/bootstrap` owns the Day-0 install** (Cilium, Argo CD, the root Application) and gives it up with `removed { destroy = false }` once Argo CD has adopted it (ADR 0005).
 - **Argo CD owns in-cluster state** after the handover, including itself, Cilium, add-ons, ASO custom resources and the application.

@@ -11,7 +11,7 @@ The intended ingress was Application Gateway for Containers (AGC) with the ALB C
 
 Use **Cilium's Gateway API implementation**, which is part of the upstream Cilium we already run:
 
-- **CRDs:** Gateway API v1.6.1 standard CRDs, including TLSRoute, which Cilium 1.20 requires.
+- **CRDs:** Gateway API v1.6.1 standard CRDs (**correction, 2026-12-04:** the pinned and deployed version is v1.6.3, see `argocd/apps/gateway-api-crds.yaml`), including TLSRoute, which Cilium 1.20 requires.
 - **Enablement:** `gatewayAPI.enabled: true` in the Cilium values, added through Git after the CRDs exist.
 - **Data path:** a `Gateway` gets a `type: LoadBalancer` Service, so the AKS cloud provider adds a public frontend on the cluster's existing Standard Load Balancer. Envoy (cilium-envoy) terminates TLS and routes `HTTPRoute`s.
 - **Certificates and DNS:** cert-manager issues them (ACME DNS-01 on Azure DNS with Workload ID), and ExternalDNS publishes the records.

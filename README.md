@@ -9,7 +9,7 @@ A hands-on platform engineering project on Azure Kubernetes Service: **Cilium an
 ![Status](https://img.shields.io/badge/Phase%201-complete-2EA043)
 ![License](https://img.shields.io/badge/license-Apache--2.0-blue)
 
-> **Status (December 2026): Phase 1 is complete; Phase 2 is underway.** A private AKS cluster running self-managed upstream Cilium was built with Terraform, studied in eight hands-on stages, documented and then destroyed. Phase 2, the long-lived platform cluster, is being built on the same upstream Cilium foundation: its design is recorded in [ADRs](docs/decisions/README.md). The cluster is deployed, Argo CD manages everything in it from Git, and the Astronomy Shop is live at [my-azure-shop.co](https://my-azure-shop.co) on managed Azure Redis, PostgreSQL and Event Hubs, with Microsoft Entra workload identities and no passwords. This is a learning and portfolio project, not a production platform.
+> **Status (December 2026): Phase 1 and Phase 2 are complete; both environments are destroyed, the code is kept.** A private AKS cluster running self-managed upstream Cilium was built with Terraform, studied in eight hands-on stages, documented and then destroyed. Phase 2, the long-lived platform cluster, is being built on the same upstream Cilium foundation: its design is recorded in [ADRs](docs/decisions/README.md). On 2026-12-04 it was deployed and verified end to end: Argo CD managing everything in the cluster from Git, and the Astronomy Shop served publicly on managed Azure Redis, PostgreSQL and Event Hubs, with Microsoft Entra workload identities and no passwords. The environment was destroyed the same night to stop costs, and the code can redeploy it. How it's built: [docs/platform](docs/platform/README.md). This is a learning and portfolio project, not a production platform.
 
 ## In 30 seconds
 
@@ -145,7 +145,7 @@ Its source is imported into `app/astronomy-shop/` (upstream tag 3.1.0, `git subt
 - the local PostgreSQL container → Azure Database for PostgreSQL Flexible Server (product-catalog and accounting, one Entra role each)
 - Apache Kafka → Azure Event Hubs, Kafka endpoint with OAUTHBEARER (checkout produces, accounting consumes)
 
-Each change was made in the service's own language (.NET, Go) with its Azure SDK, opt-in by environment variable so upstream behaviour is unchanged by default, and covered by unit tests. Each service runs on its own ServiceAccount and Entra identity, created by ASO from Git. The AI stack and fraud-detection aren't deployed.
+Each change was made in the service's own language (.NET, Go) with its Azure SDK, opt-in by environment variable so upstream behaviour is unchanged by default, with unit tests for cart, product-catalog and checkout (accounting has no upstream test project). Each service runs on its own ServiceAccount and Entra identity, created by ASO from Git. The AI stack and fraud-detection aren't deployed.
 
 - [Overview](docs/astronomy-shop/overview.md): what the shop does and why it suits this platform
 - [Service map](docs/astronomy-shop/service-map.md): every component, its interfaces, dependencies and configuration, plus the open migration decisions
@@ -164,9 +164,9 @@ Each of these pages stands on its own:
 <summary><b>Repository layout</b></summary>
 
 ```text
-.github/workflows/   CI workflows (planned)
-app/                 Application source; the Astronomy Shop will live in app/astronomy-shop/
-argocd/              Argo CD bootstrap, root application and application definitions (planned)
+.github/workflows/   CI: build, test and push the modified shop services
+app/                 Application source: app/astronomy-shop/ (upstream 3.1.0), app/postgres/
+argocd/              Argo CD root application, applications, values, manifests, identity chart
 terraform/
   bootstrap/
     state-storage/   Remote-state backend (Entra-only storage account in North Europe)
@@ -176,7 +176,7 @@ terraform/
     jumpbox/         SSH jumpbox (NSG on the NIC, admin /32 only; Phase 1)
   environments/
     cilium-sandbox/  Phase 1 disposable cluster, with its runbook
-    platform/        Phase 2 platform cluster: infra/ (Azure), bootstrap/ (Day 0, planned)
+    platform/        Phase 2 platform cluster: infra/ (Azure), bootstrap/ (Day 0, handed over)
 docs/
   diagrams/          Overview diagrams (Azure, Kubernetes, Cilium)
   architecture/      Decision status
