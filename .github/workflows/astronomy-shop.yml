@@ -3,7 +3,7 @@
 # services run the upstream 3.1.0 images unchanged.
 #
 # - Path-filtered per service: only what changed is built. Changing this
-#   workflow rebuilds all five.
+#   workflow rebuilds all four.
 # - Pull requests: tests and image builds only, with no Azure access at all.
 # - Pushes to main (and manual runs on main): additionally log in to Azure with
 #   GitHub OIDC (no secret: a federated credential on an ASO-managed identity
@@ -20,7 +20,6 @@ on:
       - app/astronomy-shop/src/product-catalog/**
       - app/astronomy-shop/src/accounting/**
       - app/astronomy-shop/src/checkout/**
-      - app/astronomy-shop/src/fraud-detection/**
       - app/astronomy-shop/pb/**
       - .github/workflows/astronomy-shop.yml
   push:
@@ -30,7 +29,6 @@ on:
       - app/astronomy-shop/src/product-catalog/**
       - app/astronomy-shop/src/accounting/**
       - app/astronomy-shop/src/checkout/**
-      - app/astronomy-shop/src/fraud-detection/**
       - app/astronomy-shop/pb/**
       - .github/workflows/astronomy-shop.yml
   workflow_dispatch:
@@ -68,15 +66,13 @@ jobs:
               - app/astronomy-shop/src/accounting/**
             checkout:
               - app/astronomy-shop/src/checkout/**
-            fraud-detection:
-              - app/astronomy-shop/src/fraud-detection/**
       - id: pick
         env:
           EVENT: ${{ github.event_name }}
           INPUT: ${{ inputs.services }}
           CHANGED: ${{ steps.filter.outputs.changes }}
         run: |
-          all='["cart","product-catalog","accounting","checkout","fraud-detection"]'
+          all='["cart","product-catalog","accounting","checkout"]'
           if [ "$EVENT" = "workflow_dispatch" ]; then
             if [ "$INPUT" = "all" ]; then echo "services=$all" >> "$GITHUB_OUTPUT"; else echo "services=$INPUT" >> "$GITHUB_OUTPUT"; fi
           elif echo "$CHANGED" | jq -e 'index("workflow")' > /dev/null; then
@@ -114,7 +110,6 @@ jobs:
             product-catalog) df=./src/product-catalog/Dockerfile; tests=go ;;
             checkout)        df=./src/checkout/Dockerfile;        tests=go ;;
             accounting)      df=./src/accounting/Dockerfile;      tests=none ;;
-            fraud-detection) df=./src/fraud-detection/Dockerfile; tests=none ;;
             *) echo "unknown service $SERVICE"; exit 1 ;;
           esac
           {
