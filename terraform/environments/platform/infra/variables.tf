@@ -149,3 +149,63 @@ variable "dns_zone_name" {
   type        = string
   description = "Public DNS zone for the platform's registered domain, e.g. example.com. The registrar's NS records must point at the zone's name servers."
 }
+
+# ---------------------------------------------------------------------------
+# Managed data services for the Astronomy Shop (each off until rolled out)
+# ---------------------------------------------------------------------------
+
+variable "enable_redis" {
+  type        = bool
+  description = "Azure Managed Redis (cart). Private endpoint only, Entra-only auth."
+  default     = false
+}
+
+variable "enable_postgres" {
+  type        = bool
+  description = "PostgreSQL Flexible Server (product-catalog, accounting). VNet-integrated, Entra-only auth."
+  default     = false
+}
+
+variable "enable_eventhubs" {
+  type        = bool
+  description = "Event Hubs Standard with the Kafka endpoint (checkout, accounting, fraud-detection). Private endpoint only, Entra-only auth."
+  default     = false
+}
+
+variable "postgres_subnet_prefix" {
+  type        = string
+  description = "Delegated subnet for PostgreSQL Flexible Server (/28 minimum)."
+  default     = "10.50.2.0/28"
+}
+
+variable "private_endpoints_subnet_prefix" {
+  type    = string
+  default = "10.50.3.0/27"
+}
+
+variable "redis_sku_name" {
+  type        = string
+  description = "Azure Managed Redis SKU. Balanced_B0 is the smallest (lab)."
+  default     = "Balanced_B0"
+}
+
+variable "postgres_version" {
+  type        = string
+  description = "PostgreSQL major version (az postgres flexible-server list-skus -l <region>: 11-18 offered on 2026-12-04)."
+  default     = "17"
+}
+
+variable "postgres_sku_name" {
+  type    = string
+  default = "B_Standard_B1ms"
+}
+
+variable "postgres_entra_admin_upn" {
+  type        = string
+  description = "UPN of the human Entra administrator of the PostgreSQL server (creates the workload roles). Required when enable_postgres = true. Keep it in terraform.tfvars (git-ignored)."
+  default     = null
+  validation {
+    condition     = !var.enable_postgres || var.postgres_entra_admin_upn != null
+    error_message = "postgres_entra_admin_upn is required when enable_postgres = true."
+  }
+}

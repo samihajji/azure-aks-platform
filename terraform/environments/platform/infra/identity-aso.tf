@@ -22,16 +22,25 @@ locals {
     reader               = "acdd72a7-3385-48ef-bd42-f606fba81ae7"
     dns_zone_contributor = "befefa01-2a29-4197-83a8-272ff33ce314"
     acr_push             = "8311e382-0749-4cb8-b61a-304f252e45ec"
+    eventhubs_sender     = "2b629674-e913-4c01-ae53-ef4638d8f975"
+    eventhubs_receiver   = "a638d3c7-ab3a-418d-83e6-5f17a39d4fde"
   }
+
+  # Which roles ASO may assign, per Terraform-owned scope. Data services join
+  # only when they're enabled.
+  aso_delegation_roles = merge(
+    {
+      platform_rg = [local.role_id.reader]
+      dns_zone    = [local.role_id.dns_zone_contributor]
+      acr         = [local.role_id.acr_push]
+    },
+    var.enable_eventhubs ? { eventhubs = [local.role_id.eventhubs_sender, local.role_id.eventhubs_receiver] } : {},
+  )
 
   # Allow writing/deleting role assignments only for the listed roles and only
   # for service principals (managed identities are service principals).
   aso_delegation_condition = {
-    for scope, roles in {
-      platform_rg = [local.role_id.reader]
-      dns_zone    = [local.role_id.dns_zone_contributor]
-      acr         = [local.role_id.acr_push]
-    } :
+    for scope, roles in local.aso_delegation_roles :
     scope => <<-EOT
       (
        (
@@ -59,11 +68,14 @@ locals {
     EOT
   }
 
-  aso_delegation_scope = {
-    platform_rg = azurerm_resource_group.this.id
-    dns_zone    = azurerm_dns_zone.this.id
-    acr         = azurerm_container_registry.this.id
-  }
+  aso_delegation_scope = merge(
+    {
+      platform_rg = azurerm_resource_group.this.id
+      dns_zone    = azurerm_dns_zone.this.id
+      acr         = azurerm_container_registry.this.id
+    },
+    var.enable_eventhubs ? { eventhubs = azurerm_eventhub_namespace.this[0].id } : {},
+  )
 }
 
 # Where ASO creates the workload identities. Terraform owns the group; ASO
@@ -122,4 +134,39 @@ resource "azurerm_role_assignment" "aso_delegation" {
   condition            = local.aso_delegation_condition[each.key]
   condition_version    = "2.0"
   description          = "ASO: assign only the allowed role(s) on this scope to service principals."
+}
+
+# Managed Redis access policies aren't Azure RBAC role assignments, so the
+# delegation above can't cover them. A custom role with exactly the
+# access-policy-assignment operations (az provider operation show
+# --namespace Microsoft.Cache), assigned on the cache only. The built-in
+# "Azure Managed Redis Contributor" would also allow managing the cache itself.
+resource "azurerm_role_definition" "redis_access_policy_writer" {
+  count = var.enable_redis ? 1 : 0
+
+  name        = "Managed Redis Access Policy Assignment Writer (${local.suffix})"
+  scope       = azurerm_resource_group.this.id
+  description = "Read the cache and manage its data access policy assignments; nothing else."
+
+  permissions {
+    actions = [
+      "Microsoft.Cache/redisEnterprise/read",
+      "Microsoft.Cache/redisEnterprise/databases/read",
+      "Microsoft.Cache/redisEnterprise/databases/accessPolicyAssignments/read",
+      "Microsoft.Cache/redisEnterprise/databases/accessPolicyAssignments/write",
+      "Microsoft.Cache/redisEnterprise/databases/accessPolicyAssignments/delete",
+    ]
+  }
+
+  assignable_scopes = [azurerm_resource_group.this.id]
+}
+
+resource "azurerm_role_assignment" "aso_redis_access_policies" {
+  count = var.enable_redis ? 1 : 0
+
+  scope              = azurerm_managed_redis.this[0].id
+  role_definition_id = azurerm_role_definition.redis_access_policy_writer[0].role_definition_resource_id
+  principal_id       = azurerm_user_assigned_identity.aso.principal_id
+  principal_type     = "ServicePrincipal"
+  description        = "ASO: grant workload identities the Redis default access policy."
 }

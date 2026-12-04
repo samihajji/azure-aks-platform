@@ -63,3 +63,23 @@ output "identities_resource_group_name" {
   description = "Resource group where ASO creates workload identities."
   value       = azurerm_resource_group.identities.name
 }
+
+# --- Managed data services (null while disabled) ---------------------------
+output "redis_hostname" {
+  description = "Clients connect to <hostname>:10000 over TLS (Entra auth)."
+  value       = one(azurerm_managed_redis.this[*].hostname)
+}
+
+output "redis_database_id" {
+  description = "Owner (armId) for ASO RedisEnterpriseDatabaseAccessPolicyAssignment resources."
+  value       = one(azurerm_managed_redis.this[*].default_database[0].id)
+}
+
+output "postgres_fqdn" {
+  value = one(azurerm_postgresql_flexible_server.this[*].fqdn)
+}
+
+output "eventhubs_kafka_bootstrap" {
+  description = "Kafka bootstrap server (SASL_SSL + OAUTHBEARER)."
+  value       = var.enable_eventhubs ? "${azurerm_eventhub_namespace.this[0].name}.servicebus.windows.net:9093" : null
+}
