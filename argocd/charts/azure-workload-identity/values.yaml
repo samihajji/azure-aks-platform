@@ -32,6 +32,12 @@ federation:
   issuer: ""
   subject: ""
 
+# The read-only ManagedCluster mirror that exports the issuer to ConfigMap
+# cluster-oidc. One per namespace: when several identities share a namespace
+# (one Argo CD Application), exactly one of them creates it.
+clusterOidc:
+  create: true
+
 # Create the namespace (for identities whose workload doesn't run in-cluster).
 createNamespace: false
 
@@ -40,3 +46,11 @@ createNamespace: false
 #     roleDefinitionId: built-in role GUID
 #     scope: ARM ID of the Terraform-owned resource the role applies to
 roleAssignments: []
+
+# Azure Managed Redis data access (Entra): access policy assignments on a
+# Terraform-owned database. Not Azure RBAC; ASO holds a custom role for it.
+#   - name: short label (Kubernetes resource name suffix)
+#     azureName: assignment name in Azure (letters and digits only)
+#     databaseId: ARM ID of the redisEnterprise database (Terraform output redis_database_id)
+#     accessPolicyName: built-in policy, "default" (data read/write)
+redisAccessPolicies: []

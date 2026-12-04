@@ -16,4 +16,4 @@ useWorkloadIdentityAuth: true
 # CRDs matching this pattern (and always upgrades existing ones). Keep it to
 # what the platform uses; every CRD costs API-server and operator memory.
 crdPattern: >-
-  managedidentity.azure.com/UserAssignedIdentity;managedidentity.azure.com/FederatedIdentityCredential;authorization.azure.com/RoleAssignment;containerservice.azure.com/ManagedCluster
+  managedidentity.azure.com/UserAssignedIdentity;managedidentity.azure.com/FederatedIdentityCredential;authorization.azure.com/RoleAssignment;containerservice.azure.com/ManagedCluster;cache.azure.com/RedisEnterpriseDatabaseAccessPolicyAssignment

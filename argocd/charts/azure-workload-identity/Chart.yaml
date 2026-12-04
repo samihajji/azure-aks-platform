@@ -6,4 +6,4 @@ description: >-
   identity (its IDs exported to a ConfigMap), a federated credential trusting
   this cluster's OIDC issuer, and least-privilege role assignments.
 type: application
-version: 0.2.0
+version: 0.3.0

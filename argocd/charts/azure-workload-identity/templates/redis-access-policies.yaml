@@ -1,0 +1,24 @@
+{{- /*
+Azure Managed Redis access policy assignments for this identity: the object
+(principal) ID comes from the ConfigMap the identity exported; the database is
+Terraform-owned, referenced by ARM ID.
+*/ -}}
+{{- range .Values.redisAccessPolicies }}
+---
+apiVersion: cache.azure.com/v20250701
+kind: RedisEnterpriseDatabaseAccessPolicyAssignment
+metadata:
+  name: {{ $.Values.identity.name }}-{{ .name }}
+  namespace: {{ $.Values.identity.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  azureName: {{ .azureName }}
+  owner:
+    armId: {{ .databaseId }}
+  accessPolicyName: {{ .accessPolicyName | default "default" }}
+  user:
+    objectIdFromConfig:
+      name: {{ include "awi.configMap" $ }}
+      key: principalId
+{{- end }}
