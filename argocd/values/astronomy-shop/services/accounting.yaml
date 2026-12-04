@@ -10,6 +10,9 @@ serviceAccount:
 components:
   accounting:
     enabled: true
+    # Upstream waits for the in-cluster kafka (wait-for-kafka), which no longer
+    # exists: the managed service is reached directly, with client retries.
+    initContainers: []
     imageOverride:
       # Built by .github/workflows/astronomy-shop.yml from commit 6ad2a9f8dc9723154114835e1087ba631bc46aaa.
       repository: crplatformsdc.azurecr.io/astronomy-shop/accounting

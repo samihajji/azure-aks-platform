@@ -10,6 +10,9 @@ serviceAccount:
 components:
   cart:
     enabled: true
+    # Upstream waits for the in-cluster valkey-cart (wait-for-valkey-cart), which no longer
+    # exists: the managed service is reached directly, with client retries.
+    initContainers: []
     imageOverride:
       # Built by .github/workflows/astronomy-shop.yml from commit e36064aded1587444296e59a5f80d228552f4f9e.
       repository: crplatformsdc.azurecr.io/astronomy-shop/cart
