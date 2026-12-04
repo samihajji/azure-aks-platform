@@ -1,0 +1,34 @@
+# Cilium, the cluster's CNI. Installed by Terraform on Day 0 with exactly this
+# chart, version, release name, namespace and values files; Argo CD adopts the
+# existing objects (ADR 0005).
+#
+# Safety: no resources-finalizer and Delete=false, so deleting this Application
+# never removes the CNI. Cilium's CRDs are created by the agent and operator at
+# runtime, not by the chart, so they're never tracked or pruned by Argo CD.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cilium
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+spec:
+  project: default
+  sources:
+    - repoURL: https://helm.cilium.io
+      chart: cilium
+      targetRevision: 1.20.5
+      helm:
+        releaseName: cilium
+        valueFiles:
+          - $values/argocd/values/cilium/values.yaml
+          - $values/argocd/values/cilium/values-env.yaml
+    - repoURL: https://github.com/samihajji/azure-aks-platform.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    syncOptions:
+      - Delete=false

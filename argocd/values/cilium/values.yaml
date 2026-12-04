@@ -1,0 +1,76 @@
+# Upstream Cilium 1.20.5 on the platform cluster (AKS BYOCNI), chart cilium/cilium 1.20.5.
+#
+# ONE source of truth for two consumers (ADR 0005):
+#   Day 0:  terraform/environments/platform/bootstrap (helm_release.cilium)
+#   Day 1+: argocd/apps/cilium.yaml (multi-source Application, $values)
+# Both pass this file, then values-env.yaml, in that order, with no --set.
+#
+# Every value that matters is set explicitly, even where it equals the chart
+# default. Audit the defaults with: helm show values cilium/cilium --version 1.20.5
+# Starting point: docs/cilium/helm/values-1.20.4-byocni.yaml (Phase 1).
+
+# Required for AKS clusters created with network_plugin = "none".
+aksbyocni:
+  enabled: true
+
+# Cluster-pool IPAM. The pool MUST equal the AKS pod_cidr (Microsoft BYOCNI
+# prerequisite: the control plane routes to pods through it). The chart default
+# 10.0.0.0/8 would overlap the VNet 10.50.0.0/16 and the Service range.
+# Effectively install-time: changing it later re-IPs every pod.
+ipam:
+  mode: cluster-pool
+  operator:
+    clusterPoolIPv4PodCIDRList: ["10.244.0.0/16"]
+    clusterPoolIPv4MaskSize: 24          # 256 addresses per node (> max_pods 60)
+
+# Encapsulation, the datapath Cilium documents for AKS BYOCNI. Cross-node pod
+# traffic is VXLAN (UDP 8472) between node IPs; the VNet only sees node IPs.
+routingMode: tunnel
+tunnelProtocol: vxlan
+
+# Full kube-proxy replacement. AKS's kube-proxy is disabled by the infra root
+# (AzAPI, preview API) before Cilium is installed. Without kube-proxy the
+# `kubernetes` ClusterIP can't bootstrap the agent, so it talks to the API
+# server's private FQDN directly: k8sServiceHost lives in values-env.yaml.
+kubeProxyReplacement: "true"
+k8sServicePort: 443
+
+# Transparent encryption with WireGuard: pod-to-pod traffic between nodes is
+# encrypted (UDP 51871, device cilium_wg0); same-node traffic isn't, by design.
+# In tunnel mode packets are VXLAN-encapsulated first, then WireGuard-encrypted.
+# Node-to-node encryption is Beta and not enabled. This is transport encryption
+# keyed per node, not workload mTLS or a service mesh.
+encryption:
+  enabled: true
+  type: wireguard
+  nodeEncryption: false
+
+# L7 policy and (later) Gateway API run through the Envoy DaemonSet.
+l7Proxy: true
+envoy:
+  enabled: true
+
+# Two nodes: one operator replica saves memory.
+operator:
+  replicas: 1
+
+# Hubble is part of upstream Cilium (no ACNS). Relay and UI are ClusterIP-only;
+# reach them with port-forward through the Bastion tunnel.
+# tls.auto.method: cronJob, NOT the chart default "helm": the helm method
+# generates certificates on every render (non-idempotent), which Argo CD would
+# show as permanent drift (Cilium docs: "Troubleshooting Cilium deployed with
+# Argo CD"). With cronJob, an in-cluster certgen Job creates them once.
+hubble:
+  enabled: true
+  relay:
+    enabled: true
+  ui:
+    enabled: true
+  tls:
+    auto:
+      enabled: true
+      method: cronJob
+
+# Enabled later through Git, after the Gateway API CRDs exist (ADR 0004).
+gatewayAPI:
+  enabled: false

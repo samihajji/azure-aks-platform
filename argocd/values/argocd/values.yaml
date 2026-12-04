@@ -1,0 +1,34 @@
+# Argo CD (chart argo/argo-cd 10.20.0, app v3.6.3) on the platform cluster.
+#
+# ONE source of truth for two consumers (ADR 0005):
+#   Day 0:  terraform/environments/platform/bootstrap (helm_release.argocd)
+#   Day 1+: argocd/apps/argocd.yaml (Argo CD managing itself)
+# Audit the defaults with: helm show values argo/argo-cd --version 10.20.0
+
+# CRDs are part of this chart. keep: true adds helm.sh/resource-policy: keep,
+# so removing the release never deletes Applications.
+crds:
+  install: true
+  keep: true
+
+# Not used: no SSO yet (admin login over port-forward), no notifications.
+dex:
+  enabled: false
+notifications:
+  enabled: false
+
+configs:
+  cm:
+    # Argo CD 3.x default, set explicitly: Argo CD tracks resources with the
+    # argocd.argoproj.io/tracking-id annotation, not the app.kubernetes.io/instance
+    # label that Helm charts also set.
+    application.resourceTrackingMethod: annotation
+    # resource.exclusions is left at the chart default. It already excludes
+    # Cilium's runtime objects (CiliumIdentity, CiliumEndpoint,
+    # CiliumEndpointSlice), as Cilium's Argo CD troubleshooting page recommends.
+
+# The UI and API stay ClusterIP; reach them with port-forward through the
+# Bastion tunnel.
+server:
+  service:
+    type: ClusterIP

@@ -1,0 +1,37 @@
+# Argo CD managing itself. Installed by Terraform on Day 0 with exactly this
+# chart, version, release name, namespace and values file (ADR 0005).
+#
+# ServerSideApply=true: Argo CD's own CRDs are larger than the 262144-byte
+# limit of the kubectl.kubernetes.io/last-applied-configuration annotation
+# that client-side apply needs (Argo CD sync-options docs). Argo CD runs
+# `kubectl apply --server-side --force-conflicts`.
+#
+# Safety: no resources-finalizer and Delete=false. Syncs are manual; a sync may
+# restart Argo CD's own pods, and it resumes from Git.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  project: default
+  sources:
+    - repoURL: https://argoproj.github.io/argo-helm
+      chart: argo-cd
+      targetRevision: 10.20.0
+      helm:
+        releaseName: argocd
+        valueFiles:
+          - $values/argocd/values/argocd/values.yaml
+    - repoURL: https://github.com/samihajji/azure-aks-platform.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    syncOptions:
+      - Delete=false
+      - ServerSideApply=true

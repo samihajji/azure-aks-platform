@@ -1,0 +1,32 @@
+# The root Application ("app of apps") of the platform cluster.
+#
+# Day 0: terraform/environments/platform/bootstrap applies THIS file, unchanged
+# (kubectl_manifest). Day 1+: it lives in its own source directory, so once
+# synced, Argo CD manages its definition from Git and Terraform lets go with a
+# `removed` block (ADR 0005).
+#
+# Safety:
+# - No resources-finalizer: deleting this Application never cascades to the
+#   child Applications or what they manage.
+# - Delete=false: resources stay even if the Application is deleted with cascade.
+# - No automated sync: every sync is a reviewed, manual action. Prune stays off
+#   unless explicitly chosen in a sync.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/samihajji/azure-aks-platform.git
+    targetRevision: main
+    path: argocd/apps
+    directory:
+      recurse: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    syncOptions:
+      - Delete=false

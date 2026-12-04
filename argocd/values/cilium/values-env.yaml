@@ -1,0 +1,5 @@
+# Per-cluster, non-secret facts for the Cilium chart on the platform cluster.
+# Fill in after `terraform apply` in terraform/environments/platform/infra:
+#   terraform output -raw aks_private_fqdn
+# The bootstrap root refuses to install Cilium while this is a placeholder.
+k8sServiceHost: "REPLACE-WITH-AKS-PRIVATE-FQDN"
