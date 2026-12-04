@@ -124,7 +124,8 @@ jobs:
             echo "image=${{ vars.ACR_NAME }}.azurecr.io/astronomy-shop/$SERVICE:${{ github.sha }}"
           } >> "$GITHUB_OUTPUT"
 
-      # Same SDK images as the Dockerfiles' build stages.
+      # Same SDK images as the Dockerfiles' build stages. The whole app tree is
+      # mounted because the services compile the shared pb/demo.proto.
       - name: Unit tests
         if: steps.svc.outputs.tests != 'none'
         env:
@@ -133,7 +134,7 @@ jobs:
         run: |
           case "$TESTS" in
             go)     docker run --rm -v "$PWD:/w" -w "/w/src/$SERVICE" golang:1.27.1-bookworm go test ./... ;;
-            dotnet) docker run --rm -v "$PWD/src/$SERVICE:/src" -w /src mcr.microsoft.com/dotnet/sdk:10.0 dotnet test tests/cart.tests.csproj ;;
+            dotnet) docker run --rm -v "$PWD:/w" -w "/w/src/$SERVICE" mcr.microsoft.com/dotnet/sdk:10.0 dotnet test tests/cart.tests.csproj ;;
           esac
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
