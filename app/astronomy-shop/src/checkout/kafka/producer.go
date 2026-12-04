@@ -53,6 +53,12 @@ func CreateKafkaProducer(brokers []string, logger *slog.Logger) (sarama.AsyncPro
 	// So we can know the partition and offset of messages.
 	saramaConfig.Producer.Return.Successes = true
 
+	if IsEntraAuth(os.Getenv("KAFKA_AUTH")) {
+		if err := configureEntraAuth(saramaConfig, brokers); err != nil {
+			return nil, err
+		}
+	}
+
 	producer, err := sarama.NewAsyncProducer(brokers, saramaConfig)
 	if err != nil {
 		return nil, err
