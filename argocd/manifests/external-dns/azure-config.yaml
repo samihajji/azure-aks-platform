@@ -1,0 +1,17 @@
+# ExternalDNS Azure provider configuration (mounted as /etc/kubernetes/azure.json).
+# No secret in it: authentication is Microsoft Entra Workload ID
+# (useWorkloadIdentityExtension), and the client ID comes from AZURE_CLIENT_ID,
+# which the Azure SDK's WorkloadIdentityCredential reads when the file sets none.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: external-dns-azure
+  namespace: external-dns
+data:
+  azure.json: |
+    {
+      "tenantId": "c1797828-f1cc-4b08-b8e9-30d35d3ce9b4",
+      "subscriptionId": "fd19f3b9-17fc-4a38-8356-015e2d33187b",
+      "resourceGroup": "rg-platform-sdc",
+      "useWorkloadIdentityExtension": true
+    }

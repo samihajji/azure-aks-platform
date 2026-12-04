@@ -1,0 +1,43 @@
+# ExternalDNS v0.24.0 (chart external-dns 1.24.0) on the platform cluster.
+# Audit the defaults with:
+#   helm show values external-dns --repo https://kubernetes-sigs.github.io/external-dns/ --version 1.24.0
+fullnameOverride: external-dns
+
+provider:
+  name: azure
+
+# Publish the hostnames of Gateway API HTTPRoutes (the only ingress API here).
+sources:
+  - gateway-httproute
+
+domainFilters:
+  - my-azure-shop.co
+
+# upsert-only: create and update, never delete, while the setup is new.
+# The TXT registry marks records ExternalDNS owns, so it never touches others.
+policy: upsert-only
+registry: txt
+txtOwnerId: aks-platform-sdc
+txtPrefix: externaldns-
+
+# Workload ID: pod label for the AKS webhook (token, tenant, authority host);
+# AZURE_CLIENT_ID from the ConfigMap ASO writes for this identity
+# (argocd/values/platform-identities/external-dns.yaml). Not optional:
+# ExternalDNS can't do anything without it, so the pod waits for it.
+podLabels:
+  azure.workload.identity/use: "true"
+env:
+  - name: AZURE_CLIENT_ID
+    valueFrom:
+      configMapKeyRef:
+        name: external-dns-identity
+        key: clientId
+
+extraVolumes:
+  - name: azure-config-file
+    configMap:
+      name: external-dns-azure
+extraVolumeMounts:
+  - name: azure-config-file
+    mountPath: /etc/kubernetes
+    readOnly: true
