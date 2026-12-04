@@ -21,3 +21,20 @@ paths = [
   '''^app/astronomy-shop/src/grafana/grafana\.ini$''',
   '''^app/astronomy-shop/src/agent/fixtures/vcr_cassettes/[^/]+\.yaml$''',
 ]
+
+# `git subtree add --squash` records upstream in one parentless commit whose
+# tree is upstream's root (the next commit moves it under app/astronomy-shop/),
+# so history scans see the same files without the prefix. That commit holds
+# upstream tag 3.1.0 only. Update this list after every `git subtree pull`.
+[[allowlists]]
+description = "Squashed Astronomy Shop import commits (upstream content only)"
+targetRules = ["generic-api-key"]
+commits = ["c495ae6134c963788f53afd41a76a7c3fbdcce26"]
+
+# Container image references such as valkey:9.1.x match generic-api-key
+# through the "key" inside "valkey" (docs/astronomy-shop/service-map.md, .env).
+[[allowlists]]
+description = "Valkey container image references"
+targetRules = ["generic-api-key"]
+regexTarget = "match"
+regexes = ['''valkey:[0-9]+\.[0-9]+''']
