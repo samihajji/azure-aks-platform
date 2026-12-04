@@ -21,9 +21,8 @@ spec:
   source:
     repoURL: https://github.com/samihajji/azure-aks-platform.git
     targetRevision: main
-    path: argocd/apps
-    directory:
-      recurse: false
+    path: argocd/apps   # non-recursive by default; `directory.recurse: false` is omitted because
+                        # the stored Application drops the default value, which showed as a permanent diff
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd
