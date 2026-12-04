@@ -1,14 +1,23 @@
-# Gitleaks configuration for this repository.
-# Extends the default ruleset; every allowlist entry must carry a justification.
-
+# Gitleaks configuration for this repository: the default rules, plus one
+# narrow allowlist for the imported OpenTelemetry Astronomy Shop.
+#
+# Reviewed 2026-12-04 against upstream tag 3.1.0 (dedc017): every finding in
+# these files is a public upstream demo or test value, not a credential of this
+# project. They are local-compose Phoenix secret_key_base values, Grafana's
+# well-known default secret_key, PostHog client-side project keys recorded in
+# test fixtures, and a false positive on an image reference. Upstream files stay
+# unmodified so `git subtree pull` stays clean; only rule generic-api-key is
+# silenced, and only in these exact files.
 [extend]
 useDefault = true
 
 [[allowlists]]
-# False positive: the public Valkey container image tag (e.g. ghcr.io/valkey-io/valkey:9.1.2-alpine3.24)
-# documented in docs/astronomy-shop/service-map.md. The generic-api-key rule matches it because the
-# line contains "valkey". An image tag is not a credential.
-description = "Public Valkey container image tags"
+description = "Astronomy Shop 3.1.0 upstream demo/test values (reviewed 2026-12-04)"
 targetRules = ["generic-api-key"]
-regexTarget = "line"
-regexes = ['''ghcr\.io/valkey-io/valkey:[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?''']
+paths = [
+  '''^app/astronomy-shop/\.env$''',
+  '''^app/astronomy-shop/compose\.yaml$''',
+  '''^app/astronomy-shop/src/flagd-ui/config/(dev|test)\.exs$''',
+  '''^app/astronomy-shop/src/grafana/grafana\.ini$''',
+  '''^app/astronomy-shop/src/agent/fixtures/vcr_cassettes/[^/]+\.yaml$''',
+]
