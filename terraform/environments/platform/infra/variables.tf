@@ -196,8 +196,19 @@ variable "postgres_version" {
 }
 
 variable "postgres_sku_name" {
-  type    = string
-  default = "B_Standard_B1ms"
+  type = string
+  # Intended: B_Standard_B1ms (~$0.02/h). On 2026-12-04 Sweden Central refused
+  # every burstable size (B1ms with no zone and in zones 1-3, B2s) with
+  # RegionalAllocationFailed, so the server starts on the smallest General
+  # Purpose size (2 vCores, ~$0.19/h; owner decision). Compute scales down to
+  # B1ms in place (with a restart) once capacity returns.
+  default = "GP_Standard_D2ds_v5"
+}
+
+variable "postgres_zone" {
+  type        = string
+  description = "Availability zone for the PostgreSQL server (1-3), or null to let Azure pick. Pin one when Azure reports RegionalAllocationFailed for the SKU without a zone."
+  default     = null
 }
 
 variable "postgres_entra_admin_upn" {

@@ -27,7 +27,7 @@ dns_zone_name = "my-azure-shop.co" # registered 2026-11-29; NS still at the regi
 # Managed data services for the Astronomy Shop: off until rolled out.
 # All three use private networking and Microsoft Entra-only authentication.
 enable_redis     = false # Azure Managed Redis Balanced_B0 (~$0.017/h) + private endpoint
-enable_postgres  = false # PostgreSQL Flexible B_Standard_B1ms (~$0.02/h) + 32 GB storage
+enable_postgres  = false # PostgreSQL Flexible GP_Standard_D2ds_v5 (~$0.19/h; B1ms when capacity allows) + 32 GB storage
 enable_eventhubs = false # Event Hubs Standard, 1 TU (~$0.03/h) + private endpoint
 # Required with enable_postgres: your Entra UPN (the server's Entra administrator).
 # postgres_entra_admin_upn = "you@yourtenant.onmicrosoft.com"

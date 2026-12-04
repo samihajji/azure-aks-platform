@@ -13,6 +13,7 @@ resource "azurerm_postgresql_flexible_server" "this" {
   resource_group_name = azurerm_resource_group.this.name
   version             = var.postgres_version
   sku_name            = var.postgres_sku_name
+  zone                = var.postgres_zone
   storage_mb          = 32768
   auto_grow_enabled   = false
 
@@ -34,7 +35,8 @@ resource "azurerm_postgresql_flexible_server" "this" {
   depends_on = [azurerm_private_dns_zone_virtual_network_link.data]
 
   lifecycle {
-    # Azure picks a zone when none is given; don't fight it on later plans.
+    # Azure picks a zone when none is given, and a zone can't be changed in
+    # place; don't fight it on later plans.
     ignore_changes = [zone]
   }
 }
