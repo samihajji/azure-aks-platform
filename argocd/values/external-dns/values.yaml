@@ -13,9 +13,10 @@ sources:
 domainFilters:
   - my-azure-shop.co
 
-# upsert-only: create and update, never delete, while the setup is new.
-# The TXT registry marks records ExternalDNS owns, so it never touches others.
-policy: upsert-only
+# sync: create, update and delete. Safe because the TXT registry marks the
+# records ExternalDNS owns, and it only ever deletes those (started as
+# upsert-only; switched after the first end-to-end test on 2026-12-04).
+policy: sync
 registry: txt
 txtOwnerId: aks-platform-sdc
 txtPrefix: externaldns-
