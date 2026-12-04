@@ -1,0 +1,25 @@
+# Copy to terraform.tfvars (git-ignored) and fill in the placeholders.
+
+subscription_id = "00000000-0000-0000-0000-000000000000"
+location        = "swedencentral"
+
+# AKS offers 1.36.0-1.36.5 and 1.37.x in swedencentral (2026-11-29).
+# Cilium 1.20 e2e-tests Kubernetes 1.33-1.36, so 1.37 isn't used.
+kubernetes_version = "1.36.5"
+
+# Checked 2026-11-30 for this subscription in swedencentral:
+#  - offered (az vm list-skus: no restriction), 4 vCPU / 16 GiB, NVMe, Gen2,
+#    no ephemeral OS disk support
+#  - quota: StandardDasv7Family 0/10, regional cores 0/10
+#  - 2 x 4 vCPU = 8 vCPU; meets the AKS system-pool minimums (>= 2 nodes,
+#    >= 4 vCPU / 4 GB each, no B-series)
+system_node_vm_size  = "Standard_D4as_v7"
+system_node_count    = 2
+system_node_max_pods = 60
+
+# Bastion bills hourly while it exists. Set false when not working, plan
+# (expect only module.bastion[0].* destroyed), apply.
+enable_bastion = true
+
+acr_name      = "crplatformsdc" # `az acr check-name -n crplatformsdc` -> available (2026-11-30)
+dns_zone_name = "my-azure-shop.co" # registered 2026-11-29; NS still at the registrar until delegated
