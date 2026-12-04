@@ -53,3 +53,13 @@ output "dns_name_servers" {
   description = "Set these as the domain's name servers at the registrar."
   value       = sort(azurerm_dns_zone.this.name_servers)
 }
+
+output "aso_controller_client_id" {
+  description = "Client ID of ASO's controller identity. Recorded once in argocd/values/aso/values-env.yaml (the documented bootstrap exception)."
+  value       = azurerm_user_assigned_identity.aso.client_id
+}
+
+output "identities_resource_group_name" {
+  description = "Resource group where ASO creates workload identities."
+  value       = azurerm_resource_group.identities.name
+}
