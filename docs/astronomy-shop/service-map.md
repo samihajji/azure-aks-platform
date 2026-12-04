@@ -1217,5 +1217,5 @@ These are the open choices that feed the platform design (Terraform and Argo CD)
 - Every service that needs a code change above (checkout, accounting, fraud-detection, cart, and maybe product-catalog) **must be rebuilt from the fork** rather than pulled from upstream.
 
 ### 10. Region and scope
-- **Region:** westeurope. Per-region availability of each chosen managed tier (Managed Redis, Flexible Server, Event Hubs, federated credentials on user-assigned identities) is to be confirmed before provisioning.
+- **Region:** swedencentral. Per-region availability of each chosen managed tier (Managed Redis, Flexible Server, Event Hubs, federated credentials on user-assigned identities) is to be confirmed before provisioning.
 - **Scope:** one environment. Multiple environments, regions and tenants are out of scope for this project.

@@ -1,17 +1,196 @@
 # Phase 2: platform cluster
 
-A new AKS cluster using **Azure CNI Powered by Cilium**, where AKS installs and manages Cilium. It runs the platform add-ons and the Astronomy Shop. Nothing is implemented yet.
+The long-lived platform cluster: a **private AKS cluster with Bring Your Own CNI**, on which upstream **Cilium 1.20.5** (kube-proxy replacement, WireGuard, Hubble, Gateway API) is installed by Terraform on Day 0 and then managed by Argo CD. The API server is reached only through **Azure Bastion**.
 
-## Known facts (Microsoft Learn)
+> **Status (2026-12-03):** the `infra/` and `bootstrap/` roots are written and pass `terraform validate`; the Cilium and Argo CD values render cleanly with `helm template`. Nothing is deployed yet.
 
-- Clusters on Azure CNI Powered by Cilium don't use kube-proxy.
-- L3/L4 `CiliumNetworkPolicy` and `CiliumClusterwideNetworkPolicy` are supported.
-- Container network observability, FQDN filtering and L7 policies come through **Advanced Container Networking Services (ACNS)**, a separately billed feature.
-- Application Gateway for Containers supports Azure CNI and Azure CNI Overlay with Cilium network policies. It must be in the cluster's VNet, in a dedicated `/24` subnet, and the cluster needs Workload Identity enabled.
+Decisions behind this design: [ADR 0002](../../../docs/decisions/0002-byocni-upstream-cilium.md) (BYOCNI + upstream Cilium), [0003](../../../docs/decisions/0003-azure-bastion-native-client-access.md) (Bastion), [0004](../../../docs/decisions/0004-cilium-gateway-api-not-agc.md) (Cilium Gateway API, no AGC), [0005](../../../docs/decisions/0005-terraform-bootstrap-argocd-self-management.md) (two roots and the Argo CD handover), [0006](../../../docs/decisions/0006-node-sizing-and-quota.md) (node size and quota).
 
-## Open items
+## Two roots
 
-- Whether to enable ACNS, and which parts, given its cost.
-- IP address management mode: overlay or pod subnet.
-- Who owns the Application Gateway for Containers resource: ALB Controller or Terraform.
-- Network layout for the managed data services (private endpoints vs VNet integration). See the [service map's migration decisions](../../../docs/astronomy-shop/service-map.md#migration-decisions).
+| Root | State key | Owns | Reaches the cluster API? |
+|---|---|---|---|
+| [`infra/`](infra/) | `environments/platform-infra.tfstate` | Azure resources: resource group, VNet and subnets, AKS (with kube-proxy disabled), Bastion, ACR, DNS zone, operator and kubelet role assignments | No. It can be planned from anywhere with Azure access, including CI |
+| [`bootstrap/`](bootstrap/) | `environments/platform-bootstrap.tfstate` | The Day-0 Helm releases (Cilium, then Argo CD) and the root Application. **Empty after the handover** to Argo CD | Yes, through the Bastion tunnel |
+
+Both use the existing Entra-only backend `sttfstateneu001lab/tfstate` in North Europe. The backend itself is never recreated or moved.
+
+## Architecture
+
+```text
+ WSL (operator)                                     Azure, swedencentral, rg-platform-sdc
+ ──────────────                                     ─────────────────────────────────────────────────
+ kubectl / helm / terraform                         vnet-platform-sdc 10.50.0.0/16
+   │ https://localhost:8443                          ├─ AzureBastionSubnet 10.50.1.0/26
+   │ (tls-server-name = AKS private FQDN)            │    └─ bas-platform-sdc (Standard, tunneling, IP connect)
+   ▼                                                 │          │  TCP 443 to the API private endpoint
+ az aks bastion tunnel ── Entra ID + RBAC ──────────►│          ▼
+                                                     ├─ snet-aks-nodes 10.50.0.0/24
+                                                     │    ├─ node 1 ┐ 2 × Standard_D4as_v7, AKS 1.36.5,
+                                                     │    ├─ node 2 ┘ BYOCNI, no kube-proxy
+                                                     │    └─ private endpoint for the API server
+                                                     │       (privatelink.swedencentral.azmk8s.io, AKS-managed zone)
+                                                     ├─ (reserved) snet-postgres 10.50.2.0/28, snet-private-endpoints 10.50.3.0/27
+ crplatformsdc.azurecr.io  (ACR Basic; kubelet AcrPull)
+ my-azure-shop.co          (Azure DNS zone; delegated at the registrar)
+```
+
+## What `infra/` creates
+
+| File | Resources | Why |
+|---|---|---|
+| `network.tf` | Resource group, VNet, `snet-aks-nodes`, `AzureBastionSubnet` | The root owns the address plan; modules receive subnet IDs |
+| `aks.tf` → [`modules/aks-byocni`](../../modules/aks-byocni/) | Control-plane UAMI + **Network Contributor on the node subnet only**; private BYOCNI AKS with OIDC issuer and Workload ID; AzAPI patch that disables kube-proxy | See the module header for every setting |
+| `aks.tf` | Operator: *AKS Cluster User Role* and *AKS RBAC Cluster Admin*, scoped to the cluster | Entra ID-only cluster, no local admin account |
+| `bastion.tf` → [`modules/bastion`](../../modules/bastion/) | NSG with the 8 documented Bastion rules, public IP, Bastion Standard (`tunneling_enabled`, `ip_connect_enabled`) | `count = var.enable_bastion ? 1 : 0` |
+| `acr.tf` | ACR Basic (no admin user, no anonymous pull); kubelet identity *AcrPull* | Images we build; the kubelet pulls them |
+| `dns.tf` | Public DNS zone `my-azure-shop.co` | ExternalDNS and cert-manager manage records inside it later |
+
+AKS also creates `rg-platform-sdc-nodes` (VM scale set, load balancer, egress public IP, the API private DNS zone, the kubelet identity). Don't manage that group yourself.
+
+**Key AKS settings** (all in [`modules/aks-byocni/main.tf`](../../modules/aks-byocni/main.tf)):
+- `network_plugin = "none"`, `pod_cidr = 10.244.0.0/16`.
+- Private API with no public FQDN; `run_command_enabled = false`.
+- `local_account_disabled`, Azure RBAC; `oidc_issuer_enabled` and `workload_identity_enabled`.
+- Only the Azure Disk CSI driver (file, blob and snapshot controller are off to save memory).
+- `max_pods = 60`; manual upgrades.
+- kube-proxy disabled through `Microsoft.ContainerService/managedClusters@2026-09-02-preview`. The property is absent from stable `2026-09-01`, and in Phase 1 a stable version silently dropped it.
+
+## Address plan
+
+| Range | Use |
+|---|---|
+| `10.50.0.0/16` | VNet (distinct from the sandbox's `10.40.0.0/16`) |
+| `10.50.0.0/24` | AKS nodes and the API private endpoint |
+| `10.50.1.0/26` | `AzureBastionSubnet` (name and /26 minimum are mandatory) |
+| `10.50.2.0/28` | Reserved: PostgreSQL Flexible Server (delegated subnet) |
+| `10.50.3.0/27` | Reserved: private endpoints (Managed Redis) |
+| `10.244.0.0/16` | Pod CIDR (AKS `pod_cidr` = Cilium cluster-pool) |
+| `10.100.0.0/16`, `10.100.0.10` | Services, CoreDNS |
+
+The Phase 1 overlap check (WSL, Docker, minikube, home LAN) found no overlap with `10.x` ranges. Re-run it if your local networks change.
+
+## Prerequisites
+
+```bash
+# Azure CLI extensions (Bastion tunnel for AKS lives in aks-preview)
+az extension add -n aks-preview && az extension add -n bastion
+
+# Resource providers. The azurerm provider is configured with
+# resource_provider_registrations = "none", so register explicitly:
+az provider register -n Microsoft.ContainerRegistry   # NotRegistered on 2026-11-30
+az provider show -n Microsoft.ContainerRegistry --query registrationState -o tsv   # wait for Registered
+
+# Preview feature for disabling kube-proxy (still Registered since Phase 1)
+az feature show --namespace Microsoft.ContainerService --name KubeProxyConfigurationPreview --query properties.state -o tsv
+
+# Quota and SKU: re-check before changing sizes (ADR 0006)
+az vm list-usage -l swedencentral -o table | grep -E 'Total Regional vCPUs|Dasv7'
+```
+
+Tools: `az`, `terraform` ~1.15, `kubectl`, `kubelogin`, `helm`, `cilium` and `hubble` CLIs (installed in Phase 1).
+
+## Deploy `infra/` (only after reviewing the plan)
+
+```bash
+cd terraform/environments/platform/infra
+cp terraform.tfvars.example terraform.tfvars    # fill in subscription_id; keep enable_bastion = true for the first run
+terraform init                                  # remote backend, key environments/platform-infra.tfstate
+terraform fmt -check -recursive ../../../modules ../ && terraform validate
+terraform plan -out=tfplan                      # review: nothing in rg-tfstate-neu; azapi type ends in -preview
+terraform apply tfplan
+```
+
+**Right after the apply**, the nodes are **NotReady** (there's no CNI yet), and AKS auto-repair starts rebooting, reimaging and redeploying them after about 5 minutes. Run the access checks below and continue with the bootstrap root promptly.
+
+## Private API access through Bastion
+
+```bash
+RG=$(terraform output -raw resource_group_name); AKS=$(terraform output -raw cluster_name)
+KCFG=~/.kube/platform.kubeconfig                     # dedicated file: the tunnel command edits it in place
+
+az aks get-credentials -g "$RG" -n "$AKS" --file "$KCFG"     # no --admin: local accounts are disabled
+kubelogin convert-kubeconfig -l azurecli --kubeconfig "$KCFG"
+eval "$(terraform output -raw bastion_tunnel_command)"         # opens a subshell; exit or Ctrl-D closes the tunnel
+```
+
+`az aks bastion tunnel` runs `az network bastion tunnel --target-resource-id <cluster> --resource-port 443` in the background. It rewrites the kubeconfig's `server` to `https://localhost:8443/` and sets `tls-server-name` to the private FQDN, so the cluster CA and the hostname are still verified. Never add `insecure-skip-tls-verify`.
+
+Reading failures: tunnel errors mean Bastion is missing or the extension isn't installed; x509 means a wrong `tls-server-name`; 401 is a token or `az login` problem; 403 is a missing role or not-yet-propagated RBAC.
+
+### Verify on the real cluster (not from apply output)
+
+```bash
+kubectl get --raw='/readyz?verbose'                           # tunnel + TLS + Entra token + RBAC
+kubectl get nodes -o wide                                     # NotReady until Cilium is installed (expected)
+kubectl -n kube-system get ds kube-proxy                      # must be NotFound
+az aks show -g "$RG" -n "$AKS" --query "{fqdn:fqdn, privateFqdn:privateFqdn, oidc:oidcIssuerProfile.issuerUrl}" -o json
+#   fqdn should be null (no public FQDN)
+terraform output kube_proxy_config_readback                   # informational only; in Phase 1 it read {} after a successful disable
+```
+
+After any later change to the cluster made through azurerm (stable API), check again that `ds/kube-proxy` is still absent.
+
+## DNS delegation
+
+Terraform creates the zone and outputs its four name servers:
+
+```bash
+terraform output dns_name_servers
+```
+
+At the registrar (Spaceship), replace the default name servers with these four. It's safe to do right after the zone exists: nothing is served for the domain yet, and delegating early leaves time for propagation before cert-manager's DNS-01 challenges need it. Verify:
+
+```bash
+dig NS my-azure-shop.co +short                 # the four Azure name servers
+dig NS my-azure-shop.co +trace | tail -20      # the .co servers delegate to Azure
+```
+
+If the zone is ever destroyed and recreated, Azure may assign different name servers; update the registrar again.
+
+## Day 0: bootstrap (Cilium → Argo CD → root Application)
+
+Right after the infra apply, inside the Bastion tunnel subshell:
+
+```bash
+FQDN=$(terraform -chdir=terraform/environments/platform/infra output -raw aks_private_fqdn)
+sed -i "s|^k8sServiceHost: .*|k8sServiceHost: \"$FQDN\"|" argocd/values/cilium/values-env.yaml
+# commit and push it: Argo CD reads values from GitHub main, Terraform reads the local file
+cd terraform/environments/platform/bootstrap
+terraform init && terraform plan -out=tfplan      # expect 3 to add; the precondition rejects a placeholder FQDN
+terraform apply tfplan
+```
+
+[`main.tf`](bootstrap/main.tf) installs `cilium/cilium` 1.20.5 and `argo/argo-cd` 10.20.0 with the values files under [`argocd/values/`](../../../argocd/values/), then applies [`argocd/apps/root.yaml`](../../../argocd/apps/root.yaml) unchanged. The handover to Argo CD is described in [`argocd/`](../../../argocd/README.md) and [ADR 0005](../../../docs/decisions/0005-terraform-bootstrap-argocd-self-management.md). Before it, tag the Day-0 revision (`git tag platform-day0`): that revision is what recovery re-applies on a new cluster.
+
+## Daily operations
+
+| Goal | How | Still billed |
+|---|---|---|
+| Remove Bastion when not working | `enable_bastion = false`, plan (expect **only** `module.bastion[0].*` destroyed), apply | Nothing for Bastion |
+| Bring it back | `enable_bastion = true`, plan, apply (several minutes) | |
+| Pause the cluster | `az aks stop -g rg-platform-sdc -n aks-platform-sdc` / `az aks start …` | OS disks, load balancer and its public IP |
+| End of the project | `terraform destroy` in `infra/` (the bootstrap root is already empty), then `az resource list` to check for leftovers. Never touch `bootstrap/state-storage` | Nothing |
+
+`az aks stop` changes power state outside Terraform. That's expected, and Terraform doesn't track it.
+
+## Cost (Retail Prices API, swedencentral, 2026-11-29)
+
+| Item | Price | Billed when |
+|---|---|---|
+| 2 × `D4as_v7` nodes | $0.194/h each | Running |
+| Node OS disks, 2 × 64 GB managed | ~$0.015/h each (Phase 1 figure for P6) | Until destroyed |
+| **Bastion Standard** | **$0.29/h** | **While it exists**; it can't be stopped |
+| Standard public IPs (AKS egress, Bastion) | $0.005/h each | While allocated |
+| Standard Load Balancer (AKS) | not retrieved; check the pricing page | Always |
+| ACR Basic | $0.1666/day | Always |
+| Azure DNS zone | not retrieved (about $0.50 per zone per month) | Always |
+
+That comes to about **$0.71/h while working** (≈$17/day) and about **$0.05/h overnight** with the cluster stopped and Bastion removed, excluding the load balancer and DNS. The managed data services (later changes) add to the always-on cost. Budget alert: `lab-monthly-100usd`.
+
+## Limitations and support boundary
+
+- **BYOCNI:** Microsoft doesn't support CNI-related issues; Cilium is self-supported.
+- **Preview dependencies:** `KubeProxyConfigurationPreview`, and Bastion connectivity for AKS (labelled preview on the AKS docs page; the CLI command ships in `aks-preview`).
+- **Upgrades:** a surge node doesn't fit the 10-vCPU quota, and `maxUnavailable` isn't allowed on system pools. Upgrades are manual and need a quota increase first.
+- **Bastion's public endpoint** accepts 443 from the internet by design; access is controlled by Entra ID sign-in and Azure RBAC.

@@ -2,7 +2,7 @@
 
 A disposable, private AKS cluster built to understand Cilium and eBPF from the inside. AKS was created with **Bring Your Own CNI** (no network plugin), and **upstream Cilium v1.20.4** was installed and operated directly with Helm. The lab ran in eight stages, from an empty CNI directory to full kube-proxy replacement and the Hubble UI.
 
-**Status (2026-11-17): complete.** The cluster is torn down after wrap-up. Phase 2 uses a new cluster with AKS-managed Cilium.
+**Status (2026-11-17): complete.** The cluster is torn down after wrap-up. Phase 2 uses a new, long-lived cluster that again runs upstream Cilium on BYOCNI ([ADR 0002](../decisions/0002-byocni-upstream-cilium.md)).
 
 ![How a packet moves with Cilium and eBPF](../diagrams/cilium.png)
 

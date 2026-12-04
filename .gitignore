@@ -9,6 +9,9 @@
 /docs/cilium/evidence/
 /docs/architecture/*.md
 !/docs/architecture/README.md
+/docs/platform/*.md
+!/docs/platform/README.md
+/docs/platform/evidence/
 
 # Local Claude Code configuration
 /.claude/settings.local.json

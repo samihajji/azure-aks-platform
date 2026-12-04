@@ -44,7 +44,7 @@ The tunnel gives no permissions. Without the role, a reachable API server still 
 | `identity.tf` | User-assigned identity for the AKS control plane, plus **Network Contributor on the node subnet only** | Microsoft's documented minimum for a BYO subnet. User-assigned, so the grant exists *before* AKS uses the subnet |
 | `identity.tf` | Your user: **Cluster User Role** (download the kubeconfig) and **RBAC Cluster Admin** (act inside Kubernetes), both scoped to this cluster | Entra ID-only cluster, no local admin account |
 | `aks.tf` | AKS: private API, BYOCNI, 2× `Standard_D4als_v7` system nodes, Entra ID + Azure RBAC, local accounts off, run-command off, automatic upgrades off | See the sizing section below |
-| `jumpbox.tf` | `module "jumpbox"` with `count = var.enable_jumpbox ? 1 : 0` | Reusable module, shared with the platform lab |
+| `jumpbox.tf` | `module "jumpbox"` with `count = var.enable_jumpbox ? 1 : 0` | Reusable module (the platform cluster uses Azure Bastion instead) |
 
 AKS also creates `rg-cilium-sbx-sdc-nodes`, which holds the VM scale set, Load Balancer, egress public IP, NICs and the private DNS zone. Don't manage that group yourself.
 
