@@ -1,0 +1,42 @@
+# cert-manager v1.21.3 (chart jetstack/cert-manager) on the platform cluster.
+# Audit the defaults with: helm show values cert-manager --repo https://charts.jetstack.io --version v1.21.3
+#
+# Roles here: ACME (Let's Encrypt) certificates for the Gateway's TLS listeners,
+# solved with DNS-01 on Azure DNS through Entra Workload ID; and certificates
+# for ASO's webhooks (ASO requires cert-manager).
+
+# CRDs come with the chart. keep: true adds helm.sh/resource-policy: keep.
+crds:
+  enabled: true
+  keep: true
+
+# Gateway API support isn't gated behind a feature flag since 1.15, but it
+# still has to be enabled in the controller configuration.
+config:
+  apiVersion: controller.config.cert-manager.io/v1alpha1
+  kind: ControllerConfiguration
+  enableGatewayAPI: true
+
+# Microsoft Entra Workload ID for the DNS-01 solver:
+# - the pod label makes the AKS-managed webhook inject the projected
+#   ServiceAccount token, AZURE_TENANT_ID and AZURE_FEDERATED_TOKEN_FILE;
+# - AZURE_CLIENT_ID comes from the ConfigMap that ASO writes for this
+#   identity (argocd/values/platform-identities/cert-manager.yaml). The
+#   webhook never overrides an AZURE_CLIENT_ID the container already sets.
+# optional: true breaks a bootstrap cycle: ASO needs cert-manager running
+# (webhook certificates) before it can create this identity. The controller
+# starts without the variable and is restarted once after the identity exists.
+podLabels:
+  azure.workload.identity/use: "true"
+extraEnv:
+  - name: AZURE_CLIENT_ID
+    valueFrom:
+      configMapKeyRef:
+        name: cert-manager-identity
+        key: clientId
+        optional: true
+
+# The post-install API check is a Helm hook Job; Argo CD's health assessment
+# of the Deployments covers the same ground.
+startupapicheck:
+  enabled: false
