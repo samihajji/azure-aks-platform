@@ -49,10 +49,17 @@ encryption:
 l7Proxy: true
 envoy:
   enabled: true
+  rollOutPods: true
+
+# Restart pods automatically (config checksum in the pod template) when the
+# Cilium configuration changes, so a values change in Git is enough. Cilium's
+# docs otherwise require manual restarts, e.g. after enabling Gateway API.
+rollOutCiliumPods: true
 
 # Two nodes: one operator replica saves memory.
 operator:
   replicas: 1
+  rollOutPods: true
 
 # Hubble is part of upstream Cilium (no ACNS). Relay and UI are ClusterIP-only;
 # reach them with port-forward through the Bastion tunnel.
@@ -71,6 +78,10 @@ hubble:
       enabled: true
       method: cronJob
 
-# Enabled later through Git, after the Gateway API CRDs exist (ADR 0004).
+# Cilium's Gateway API controller (ADR 0004). Requires kubeProxyReplacement,
+# l7Proxy and the Gateway API CRDs (argocd/apps/gateway-api-crds.yaml, v1.6.3).
+# Each Gateway gets a Service of type LoadBalancer (the AKS cloud provider
+# adds a frontend on the cluster's Standard Load Balancer); Envoy terminates
+# TLS and routes HTTPRoutes. Enabled on 2026-12-04, after the CRDs.
 gatewayAPI:
-  enabled: false
+  enabled: true
