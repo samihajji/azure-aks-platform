@@ -1,0 +1,48 @@
+# Base for the per-service releases (astronomy-shop-<service>): the chart
+# with every component and every sub-chart off. services/<service>.yaml then
+# enables exactly one component and gives it its own ServiceAccount.
+#
+# Generated from the components of opentelemetry-demo 0.42.8. On a chart
+# upgrade, add any new component here, or it would be deployed once per
+# service release.
+
+components:
+  accounting: {enabled: false}
+  ad: {enabled: false}
+  agent: {enabled: false}
+  cart: {enabled: false}
+  chatbot: {enabled: false}
+  checkout: {enabled: false}
+  currency: {enabled: false}
+  email: {enabled: false}
+  fraud-detection: {enabled: false}
+  frontend: {enabled: false}
+  frontend-proxy: {enabled: false}
+  image-provider: {enabled: false}
+  load-generator: {enabled: false}
+  mcp: {enabled: false}
+  payment: {enabled: false}
+  product-catalog: {enabled: false}
+  quote: {enabled: false}
+  recommendation: {enabled: false}
+  shipping: {enabled: false}
+  flagd: {enabled: false}
+  kafka: {enabled: false}
+  astronomy-db: {enabled: false}
+  valkey-cart: {enabled: false}
+  telemetry-docs: {enabled: false}
+  opamp-server: {enabled: false}
+  firepit: {enabled: false}
+
+opentelemetry-collector:
+  enabled: false
+otel-ebpf-profiler:
+  enabled: false
+jaeger:
+  enabled: false
+prometheus:
+  enabled: false
+grafana:
+  enabled: false
+opensearch:
+  enabled: false

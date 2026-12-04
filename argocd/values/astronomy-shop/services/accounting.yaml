@@ -1,0 +1,12 @@
+# Release astronomy-shop-accounting: only the accounting component, on its own
+# ServiceAccount (federated identity subject
+# system:serviceaccount:astronomy-shop:accounting).
+# Target: PostgreSQL Flexible Server and Event Hubs (Kafka) replace astronomy-db and kafka.
+# For now: upstream image 3.1.0-accounting and upstream settings (in-cluster
+# dependencies). The ACR image and the Entra settings come with the rollout.
+serviceAccount:
+  create: true
+  name: accounting
+components:
+  accounting:
+    enabled: true

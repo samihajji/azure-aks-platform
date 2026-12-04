@@ -1,0 +1,12 @@
+# Release astronomy-shop-checkout: only the checkout component, on its own
+# ServiceAccount (federated identity subject
+# system:serviceaccount:astronomy-shop:checkout).
+# Target: Event Hubs (Kafka) replaces kafka: it produces the orders topic.
+# For now: upstream image 3.1.0-checkout and upstream settings (in-cluster
+# dependencies). The ACR image and the Entra settings come with the rollout.
+serviceAccount:
+  create: true
+  name: checkout
+components:
+  checkout:
+    enabled: true

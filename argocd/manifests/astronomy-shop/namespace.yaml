@@ -1,0 +1,10 @@
+# The label lets this namespace's HTTPRoutes attach to the shared HTTPS
+# listeners of Gateway gateway/public (allowedRoutes selector).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: astronomy-shop
+  labels:
+    gateway.my-azure-shop.co/public: "true"
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"

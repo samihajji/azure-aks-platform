@@ -1,0 +1,12 @@
+# Release astronomy-shop-product-catalog: only the product-catalog component, on its own
+# ServiceAccount (federated identity subject
+# system:serviceaccount:astronomy-shop:product-catalog).
+# Target: PostgreSQL Flexible Server (Entra role) replaces astronomy-db.
+# For now: upstream image 3.1.0-product-catalog and upstream settings (in-cluster
+# dependencies). The ACR image and the Entra settings come with the rollout.
+serviceAccount:
+  create: true
+  name: product-catalog
+components:
+  product-catalog:
+    enabled: true

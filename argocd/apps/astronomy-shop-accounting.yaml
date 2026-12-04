@@ -1,0 +1,26 @@
+# Astronomy Shop service "accounting" as its own release of the same chart, so it
+# runs on its own ServiceAccount (and later its own Entra workload identity).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: astronomy-shop-accounting
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "11"
+spec:
+  project: default
+  sources:
+    - repoURL: https://open-telemetry.github.io/opentelemetry-helm-charts
+      chart: opentelemetry-demo
+      targetRevision: 0.42.8
+      helm:
+        releaseName: astronomy-shop-accounting
+        valueFiles:
+          - $values/argocd/values/astronomy-shop/values-service-release.yaml
+          - $values/argocd/values/astronomy-shop/services/accounting.yaml
+    - repoURL: https://github.com/samihajji/azure-aks-platform.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: astronomy-shop

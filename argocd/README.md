@@ -27,3 +27,42 @@ GitOps configuration for the platform cluster. Since 2026-12-04, Argo CD manages
 **Safety:** platform Applications have no deletion finalizer and use `Delete=false`, so deleting an Application object never removes Cilium or Argo CD from the cluster.
 
 Argo CD renders charts with `helm template`; it never runs `helm install` or `helm upgrade` and doesn't adopt Helm's release records. Those Secrets stay behind after the handover and are cleaned up, if at all, in a separate, reviewed step.
+
+## The Astronomy Shop
+
+`apps/astronomy-shop.yaml` deploys the community chart `opentelemetry-demo` 0.42.8 (app 3.1.0) with `values/astronomy-shop/values.yaml`, plus the namespace and public HTTPRoutes from `manifests/astronomy-shop/`.
+
+The chart runs every component on one release-wide ServiceAccount. The five services that get their own Entra workload identity (accounting, cart, checkout, fraud-detection, product-catalog) are therefore **separate releases of the same chart**, one Application each:
+
+- Each is `apps/astronomy-shop-<service>.yaml`.
+- Each uses the values `values-service-release.yaml` (everything off) plus `services/<service>.yaml` (one component on, with its own ServiceAccount).
+
+Service names don't change, so the rest of the shop finds them as before.
+
+### Public vs operator access
+
+`frontend-proxy` (Envoy) is the demo's single entry point. It also serves the operator UIs under path prefixes. The public HTTPRoute (`manifests/astronomy-shop/httproute-shop.yaml`) passes only the storefront paths: `/`, `/images/`, `/flagservice/` and `/otlp-http/`. It redirects these to the home page: `/feature`, `/loadgen`, `/jaeger`, `/grafana`, `/opamp`, `/telemetry`, `/profiles` and `/chatbot`. `www.` redirects to the apex.
+
+Operators reach the same UIs privately. Run a port-forward through the API server over the Bastion tunnel. Nothing is exposed, and it needs only Kubernetes RBAC (`pods/portforward`) on the namespace:
+
+```bash
+# 1. Tunnel to the private API (separate terminal), kubeconfig as in the runbook
+az network bastion tunnel -n bas-platform-sdc -g rg-platform-sdc \
+  --target-resource-id "$(az aks show -g rg-platform-sdc -n aks-platform-sdc --query id -o tsv)" \
+  --resource-port 443 --port 8443
+export KUBECONFIG=~/.kube/platform.kubeconfig
+
+# 2. Every operator UI behind frontend-proxy, on one local port
+kubectl -n astronomy-shop port-forward svc/frontend-proxy 8080:8080
+```
+
+| UI | URL (while the port-forward runs) |
+|---|---|
+| Storefront (same as public) | http://localhost:8080/ |
+| Jaeger (traces) | http://localhost:8080/jaeger/ui |
+| Grafana (dashboards; upstream gives anonymous users Admin, which is why it's never public) | http://localhost:8080/grafana/ |
+| Locust (load generator) | http://localhost:8080/loadgen/ |
+| flagd UI (feature flags, including failure scenarios) | http://localhost:8080/feature/ |
+| Prometheus (not behind frontend-proxy) | `kubectl -n astronomy-shop port-forward svc/prometheus 9090:9090`, then http://localhost:9090 |
+
+The URLs are upstream's (`app/astronomy-shop/Makefile`, `run-tests` and `start` targets).

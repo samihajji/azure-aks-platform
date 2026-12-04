@@ -1,0 +1,12 @@
+# Release astronomy-shop-fraud-detection: only the fraud-detection component, on its own
+# ServiceAccount (federated identity subject
+# system:serviceaccount:astronomy-shop:fraud-detection).
+# Target: Event Hubs (Kafka) replaces kafka: it consumes the orders topic.
+# For now: upstream image 3.1.0-fraud-detection and upstream settings (in-cluster
+# dependencies). The ACR image and the Entra settings come with the rollout.
+serviceAccount:
+  create: true
+  name: fraud-detection
+components:
+  fraud-detection:
+    enabled: true

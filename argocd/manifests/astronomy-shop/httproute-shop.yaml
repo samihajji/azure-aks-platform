@@ -1,0 +1,72 @@
+# Public routing for the shop: https://my-azure-shop.co -> frontend-proxy.
+#
+# frontend-proxy (Envoy, src/frontend-proxy/envoy.tmpl.yaml at 3.1.0) is the
+# demo's single entry point and also serves operator UIs under path prefixes.
+# The public route passes only what the storefront needs and sends every
+# operator prefix back to the home page:
+#
+#   public:  /             storefront (frontend)
+#            /images/      product images (image-provider)
+#            /flagservice/ flag evaluation (OFREP) used by the browser code
+#            /otlp-http/   browser spans to the collector (write-only ingest)
+#   blocked: /feature (flagd-ui: can turn failure flags on), /loadgen (Locust),
+#            /jaeger, /grafana (anonymous Admin upstream), /opamp, /telemetry,
+#            /profiles, /chatbot
+#
+# Gateway API picks the longest matching prefix, so the blocked rules win over
+# "/". Operators reach the blocked UIs through the same frontend-proxy with a
+# port-forward over the Bastion tunnel (see argocd/README.md).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: shop
+  namespace: astronomy-shop
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateway
+      sectionName: https-apex
+  hostnames:
+    - my-azure-shop.co
+  rules:
+    - matches:
+        - path: {type: PathPrefix, value: /feature}
+        - path: {type: PathPrefix, value: /loadgen}
+        - path: {type: PathPrefix, value: /jaeger}
+        - path: {type: PathPrefix, value: /grafana}
+        - path: {type: PathPrefix, value: /opamp}
+        - path: {type: PathPrefix, value: /telemetry}
+        - path: {type: PathPrefix, value: /profiles}
+        - path: {type: PathPrefix, value: /chatbot}
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /
+            statusCode: 302
+    - matches:
+        - path: {type: PathPrefix, value: /}
+      backendRefs:
+        - name: frontend-proxy
+          port: 8080
+---
+# www -> apex (one canonical host for cookies, the cart session and telemetry).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: www-redirect
+  namespace: astronomy-shop
+spec:
+  parentRefs:
+    - name: public
+      namespace: gateway
+      sectionName: https-subdomains
+  hostnames:
+    - www.my-azure-shop.co
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            hostname: my-azure-shop.co
+            statusCode: 301

@@ -1,0 +1,28 @@
+# The OpenTelemetry Astronomy Shop (ADR 0001): community chart
+# opentelemetry-demo 0.42.8 with our values, plus the namespace and the public
+# HTTPRoutes. The five services with their own identity are separate releases
+# (astronomy-shop-<service>.yaml).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: astronomy-shop
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
+spec:
+  project: default
+  sources:
+    - repoURL: https://open-telemetry.github.io/opentelemetry-helm-charts
+      chart: opentelemetry-demo
+      targetRevision: 0.42.8
+      helm:
+        releaseName: astronomy-shop
+        valueFiles:
+          - $values/argocd/values/astronomy-shop/values.yaml
+    - repoURL: https://github.com/samihajji/azure-aks-platform.git
+      targetRevision: main
+      path: argocd/manifests/astronomy-shop
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: astronomy-shop
