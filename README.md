@@ -9,7 +9,7 @@ A hands-on platform engineering project on Azure Kubernetes Service: **Cilium an
 ![Status](https://img.shields.io/badge/Phase%201-complete-2EA043)
 ![License](https://img.shields.io/badge/license-Apache--2.0-blue)
 
-> **Status (December 2026): Phase 1 is complete; Phase 2 is underway.** A private AKS cluster running self-managed upstream Cilium was built with Terraform, studied in eight hands-on stages, documented and then destroyed. Phase 2, the long-lived platform cluster, is being built on the same upstream Cilium foundation: its design is recorded in [ADRs](docs/decisions/README.md). The cluster is deployed, and Argo CD now manages Cilium and itself from Git. This is a learning and portfolio project, not a production platform.
+> **Status (December 2026): Phase 1 is complete; Phase 2 is underway.** A private AKS cluster running self-managed upstream Cilium was built with Terraform, studied in eight hands-on stages, documented and then destroyed. Phase 2, the long-lived platform cluster, is being built on the same upstream Cilium foundation: its design is recorded in [ADRs](docs/decisions/README.md). The cluster is deployed, Argo CD manages everything in it from Git, and the Astronomy Shop is live at [my-azure-shop.co](https://my-azure-shop.co) on managed Azure Redis, PostgreSQL and Event Hubs, with Microsoft Entra workload identities and no passwords. This is a learning and portfolio project, not a production platform.
 
 ## In 30 seconds
 
@@ -129,23 +129,23 @@ A **new**, long-lived private AKS cluster, again with **Bring Your Own CNI and u
 | Phase 2: private BYOCNI platform cluster, Bastion, ACR, DNS (Terraform `platform/infra`) | ✅ Deployed (2026-12-04) |
 | Cilium 1.20.5 with kube-proxy replacement and WireGuard, verified by packet capture | ✅ Done |
 | Argo CD bootstrap and self-management handover | ✅ Done (Terraform bootstrap state empty) |
-| Ingress, TLS and DNS | Planned |
-| Managed Azure dependencies and Workload ID | Planned |
-| Application deployment | Planned |
+| Ingress, TLS and DNS (Cilium Gateway API, cert-manager DNS-01, ExternalDNS, all on Workload ID) | ✅ Done |
+| ASO-managed workload identities; GitHub Actions builds and pushes images with OIDC | ✅ Done |
+| Application deployment (Argo CD; operator UIs blocked on the public route) | ✅ Done (2026-12-04) |
+| Managed Redis, PostgreSQL and Event Hubs with Entra-only auth | ✅ Done (2026-12-04) |
 | Network policies and observability | Planned |
 
 ## Workload: OpenTelemetry Astronomy Shop
 
 The workload is the [OpenTelemetry Demo](https://github.com/open-telemetry/opentelemetry-demo) ("Astronomy Shop"): a polyglot microservice web shop, instrumented with OpenTelemetry, with built-in load generation and feature-flag-driven failure scenarios. It's developed by the OpenTelemetry community. This project uses it as a workload and doesn't claim authorship.
 
-Its source will be imported into `app/astronomy-shop/` with its upstream provenance recorded. Over time, some in-cluster dependencies are planned to move to managed Azure services:
+Its source is imported into `app/astronomy-shop/` (upstream tag 3.1.0, `git subtree --squash`, provenance kept). Its in-cluster dependencies now run as managed Azure services, all private and with Microsoft Entra-only authentication:
 
-- Valkey → Azure Managed Redis
-- Apache Kafka → Azure Event Hubs, after validating Kafka client authentication and protocol compatibility
-- the local PostgreSQL container → Azure Database for PostgreSQL Flexible Server
-- password and connection-string authentication → Microsoft Entra identity, where each client library supports it
+- Valkey → Azure Managed Redis (cart, access policy assignment)
+- the local PostgreSQL container → Azure Database for PostgreSQL Flexible Server (product-catalog and accounting, one Entra role each)
+- Apache Kafka → Azure Event Hubs, Kafka endpoint with OAUTHBEARER (checkout produces, accounting consumes)
 
-Each change will be driven by the service source code and tests. None of it has been implemented yet.
+Each change was made in the service's own language (.NET, Go) with its Azure SDK, opt-in by environment variable so upstream behaviour is unchanged by default, and covered by unit tests. Each service runs on its own ServiceAccount and Entra identity, created by ASO from Git. The AI stack and fraud-detection aren't deployed.
 
 - [Overview](docs/astronomy-shop/overview.md): what the shop does and why it suits this platform
 - [Service map](docs/astronomy-shop/service-map.md): every component, its interfaces, dependencies and configuration, plus the open migration decisions

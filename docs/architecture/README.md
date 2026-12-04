@@ -18,18 +18,18 @@ The intended architecture is described in the [README](../../README.md). This pa
 | Ingress: Gateway API on Cilium's implementation, TLS at the Gateway | [ADR 0004](../decisions/0004-cilium-gateway-api-not-agc.md). Application Gateway for Containers isn't used: it can't reach pods on BYOCNI |
 | Terraform Day 0 (two roots), then Argo CD self-management; Terraform gives up ownership with `removed` blocks | [ADR 0005](../decisions/0005-terraform-bootstrap-argocd-self-management.md) |
 | Nodes: 2 × `Standard_D4as_v7` (16 GiB), manual upgrades | [ADR 0006](../decisions/0006-node-sizing-and-quota.md) |
-| ASO manages workload identities, federated credentials and role assignments | Owner decision 2026-11-29. The ASO controller's own identity is a Terraform-owned bootstrap exception. ADR to be written with the milestone |
-| Managed data services: Redis and PostgreSQL first, Event Hubs as a stretch goal | Each change is guided by the service's client library and tests |
+| ASO manages workload identities, federated credentials and role assignments | **Done** (2026-12-04). The ASO controller's own identity is a Terraform-owned bootstrap exception, with ABAC-constrained delegation per scope and a custom role limited to Managed Redis access-policy assignments. ADR to be written |
+| Managed data services: Managed Redis, PostgreSQL Flexible Server, Event Hubs (Kafka) | **Done** (2026-12-04). Private networking, Entra-only. PostgreSQL runs on `GP_Standard_D2ds_v5` because Sweden Central refused every burstable size that day (`RegionalAllocationFailed`); scale down to B1ms when capacity returns |
+| Public routing: storefront only; operator UIs (flagd, Locust, Jaeger, Grafana) reached by port-forward | **Done** (2026-12-04). Upgrade path: a separate internal Gateway (internal load balancer, private DNS, SSO) |
+| The shop runs without the AI stack and fraud-detection | Owner decision 2026-12-04 |
 
 ## Needs research or validation
 
 | Topic | Question |
 |---|---|
-| Gateway Service health probes | Which port the Azure load balancer probes once kube-proxy is gone (Cilium offers `kubeProxyReplacementHealthzBindAddr`) |
 | WireGuard on the platform nodes | Kernel module on the node image; MTU with VXLAN inside WireGuard; what is and isn't encrypted, verified by capture |
-| ASO least privilege | Least role that can write the Managed Redis access-policy assignment; the ABAC condition for delegated role assignments |
-| Messaging | Event Hubs Kafka endpoint behaviour and OAUTHBEARER for each Kafka client (sarama, Confluent.Kafka, kafka-clients) |
-| Cache and database | Managed Redis clustering policy for StackExchange.Redis; PostgreSQL token lifetime vs pooled connections |
+| Messaging | OAUTHBEARER verified end to end for sarama (checkout) and Confluent.Kafka (accounting). Still open: checkout's upstream `acks=0` on Event Hubs (Microsoft recommends `1` or `all`), and idle-connection behaviour |
+| Cache and database | PostgreSQL token lifetime vs long-lived pooled connections (observe beyond 60 minutes); `sslmode=require` vs `verify-full` |
 | Observability backends | In-cluster Jaeger and Prometheus first; Azure Monitor deferred on cost |
 | Flag state on Kubernetes | Writable shared volume vs Git-managed |
 | Native routing | Not documented for AKS BYOCNI by Cilium; out of scope for now |
