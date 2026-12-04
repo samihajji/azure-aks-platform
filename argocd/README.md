@@ -30,9 +30,9 @@ Argo CD renders charts with `helm template`; it never runs `helm install` or `he
 
 ## The Astronomy Shop
 
-`apps/astronomy-shop.yaml` deploys the community chart `opentelemetry-demo` 0.42.8 (app 3.1.0) with `values/astronomy-shop/values.yaml`, plus the namespace and public HTTPRoutes from `manifests/astronomy-shop/`.
+`apps/astronomy-shop.yaml` deploys the community chart `opentelemetry-demo` 0.42.8 (app 3.1.0) with `values/astronomy-shop/values.yaml`, plus the namespace and public HTTPRoutes from `manifests/astronomy-shop/`. Not run: the AI stack (agent, chatbot, MCP) and fraud-detection.
 
-The chart runs every component on one release-wide ServiceAccount. The five services that get their own Entra workload identity (accounting, cart, checkout, fraud-detection, product-catalog) are therefore **separate releases of the same chart**, one Application each:
+The chart runs every component on one release-wide ServiceAccount. The four services that get their own Entra workload identity (accounting, cart, checkout, product-catalog) are therefore **separate releases of the same chart**, one Application each:
 
 - Each is `apps/astronomy-shop-<service>.yaml`.
 - Each uses the values `values-service-release.yaml` (everything off) plus `services/<service>.yaml` (one component on, with its own ServiceAccount).

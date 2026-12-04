@@ -13,7 +13,7 @@ Use the Astronomy Shop, **release 3.1.0**, deployed with the community Helm char
 
 - The source is imported into `app/astronomy-shop/` with `git subtree --squash` from the upstream tag `3.1.0`, keeping its LICENSE, copyright and attribution notices.
 - Only services we modify are rebuilt into our registry. All others use the upstream `3.1.0-<service>` images.
-- The deployment is trimmed. The AI stack (agent, chatbot, MCP), OpenSearch, the telemetry docs site and the OpAMP server are disabled, and the collector runs as one Deployment instead of a DaemonSet.
+- The deployment is trimmed. The AI stack (agent, chatbot, MCP), fraud-detection (owner decision, 2026-12-04: a Kafka consumer that only logs orders), OpenSearch, the telemetry docs site and the OpAMP server are disabled, and the collector runs as one Deployment instead of a DaemonSet.
 - Dependencies move to managed Azure services with Entra authentication: Valkey → Azure Managed Redis and PostgreSQL → Flexible Server first, then Kafka → Event Hubs as a stretch goal.
 
 ## Consequences

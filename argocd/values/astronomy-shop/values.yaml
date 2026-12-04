@@ -2,7 +2,7 @@
 # opentelemetry-demo 0.42.8 (app 3.1.0), audited with `helm show values`.
 # Defaults not repeated here are upstream's.
 #
-# The five services this project modifies (Entra auth for Azure data
+# The four services this project modifies (Entra auth for Azure data
 # services) are NOT in this release: the chart puts every component on one
 # release-wide ServiceAccount, and each of those services needs its own (one
 # ServiceAccount = one federated identity = one service's permissions). They
@@ -14,7 +14,6 @@ components:
   accounting: {enabled: false}
   cart: {enabled: false}
   checkout: {enabled: false}
-  fraud-detection: {enabled: false}
   product-catalog: {enabled: false}
 
   # Trimmed (ADR 0006): the AI stack and demo extras. Memory, not CPU, is the
@@ -25,6 +24,9 @@ components:
   telemetry-docs: {enabled: false} # 100Mi
   opamp-server: {enabled: false}   # 65Mi, collector remote management UI
   # firepit (profiles UI) is already off upstream.
+  # Not run (owner decision, 2026-12-04): a Kafka consumer that only logs
+  # orders. Its opt-in Entra code stays in app/ for a later rollout.
+  fraud-detection: {enabled: false}
   kafka: {enabled: false}
   astronomy-db: {enabled: false}
   valkey-cart: {enabled: false}
