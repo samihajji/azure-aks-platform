@@ -26,6 +26,18 @@ configs:
     # resource.exclusions is left at the chart default. It already excludes
     # Cilium's runtime objects (CiliumIdentity, CiliumEndpoint,
     # CiliumEndpointSlice), as Cilium's Argo CD troubleshooting page recommends.
+    # The AKS admissions enforcer appends two exclusions to every admission
+    # webhook's namespaceSelector so custom webhooks never affect kube-system
+    # and AKS-internal namespaces (Microsoft Learn: AKS FAQ, "Can admission
+    # controller webhooks affect kube-system and internal AKS namespaces?").
+    # Ignore exactly those two entries, cluster-wide; Applications that own
+    # webhooks also set RespectIgnoreDifferences=true so a sync keeps them.
+    resource.customizations.ignoreDifferences.admissionregistration.k8s.io_ValidatingWebhookConfiguration: |
+      jqPathExpressions:
+        - '.webhooks[]?.namespaceSelector.matchExpressions[]? | select(.key == "control-plane" or .key == "kubernetes.azure.com/managedby")'
+    resource.customizations.ignoreDifferences.admissionregistration.k8s.io_MutatingWebhookConfiguration: |
+      jqPathExpressions:
+        - '.webhooks[]?.namespaceSelector.matchExpressions[]? | select(.key == "control-plane" or .key == "kubernetes.azure.com/managedby")'
 
 # The UI and API stay ClusterIP; reach them with port-forward through the
 # Bastion tunnel.
