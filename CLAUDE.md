@@ -10,9 +10,9 @@ This file is the authoritative guide for working in this repository. Where it co
 - Subscription: **Pay-As-You-Go** (upgraded from Free Trial; credit until 2026-12-09). Regional quota is 10 vCPU and family quotas vary. Check `az vm list-usage` and `az vm list-skus` before choosing any size. Budget alert: `lab-monthly-100usd`.
 - It's a cost-conscious lab, not a production platform.
 - **Story of the repo:** Phase 1 (the Cilium sandbox, conceptually "phase 0") was built to understand upstream Cilium/eBPF on AKS BYOCNI. Phase 2 (the platform) builds a full platform on that same upstream Cilium foundation: understand the technology first, then build around it. Both live in this repo on purpose: the sandbox shows depth, the platform shows breadth, and the platform reuses the sandbox's foundation (state backend, Terraform conventions, Cilium values and lessons, policy manifests).
-- **Status:** Phase 1 is complete and was destroyed on 2026-11-17. Phase 2's plan was approved on 2026-11-29 (ADRs 0001–0006 in `docs/decisions/`); its infrastructure code is being written and isn't deployed yet. See `README.md` → Roadmap.
+- **Status:** Phase 1 is complete and was destroyed on 2026-11-17. Phase 2's plan was approved on 2026-11-29 (ADRs 0001–0006 in `docs/decisions/`). On 2026-12-04 the platform cluster was deployed (`platform/infra`), bootstrapped, and handed over to Argo CD (the `platform/bootstrap` state is empty). Add-ons and the workload come next. See `README.md` → Roadmap.
 - **Handoff notes** for a fresh session: `memory/HANDOFF-cilium-sandbox-to-platform.md` (local, git-ignored).
-- Local-only learning notes (`docs/cilium/*.md` except the README, `docs/cilium/evidence/`, `docs/architecture/*.md` except the README) are git-ignored on purpose. Don't commit them.
+- Local-only learning notes (`docs/cilium/*.md` except the README, `docs/cilium/evidence/`, `docs/architecture/*.md` except the README, `docs/platform/*.md` except the README, `docs/platform/evidence/`) are git-ignored on purpose. Don't commit them. The Phase 2 journal is `docs/platform/platform-lab-runthrough.md` (local): append to it at every step.
 
 ## 2. Scope
 
@@ -117,7 +117,7 @@ Don't reintroduce out-of-scope items, even if older notes mention them, unless t
 | `docs/cilium/` | Phase 1 summary, Cilium Helm values, test manifests |
 | `docs/diagrams/` | Overview diagrams (PNG) used by the READMEs |
 | `terraform/` | Terraform layout and environment scopes |
-| `terraform/environments/platform/` | Phase 2: `infra/` (Azure) and `bootstrap/` (Day-0 Helm releases, planned), with the runbook |
+| `terraform/environments/platform/` | Phase 2: `infra/` (Azure) and `bootstrap/` (Day-0 install, handed over to Argo CD; tag `platform-day0`), with the runbook |
 | `terraform/modules/` | `aks-byocni`, `bastion` (Phase 2); `jumpbox` (Phase 1 history) |
 | `argocd/` | GitOps layout, values files consumed by both Terraform and Argo CD, handover model |
 | `app/` | Application source (the Astronomy Shop, once imported) |

@@ -9,7 +9,7 @@ A hands-on platform engineering project on Azure Kubernetes Service: **Cilium an
 ![Status](https://img.shields.io/badge/Phase%201-complete-2EA043)
 ![License](https://img.shields.io/badge/license-Apache--2.0-blue)
 
-> **Status (November 2026): Phase 1 is complete.** A private AKS cluster running self-managed upstream Cilium was built with Terraform, studied in eight hands-on stages, documented and then destroyed. Phase 2, the long-lived platform cluster, is being built on the same upstream Cilium foundation: its design is recorded in [ADRs](docs/decisions/README.md) and its infrastructure code is written but not yet deployed. This is a learning and portfolio project, not a production platform.
+> **Status (December 2026): Phase 1 is complete; Phase 2 is underway.** A private AKS cluster running self-managed upstream Cilium was built with Terraform, studied in eight hands-on stages, documented and then destroyed. Phase 2, the long-lived platform cluster, is being built on the same upstream Cilium foundation: its design is recorded in [ADRs](docs/decisions/README.md). The cluster is deployed, and Argo CD now manages Cilium and itself from Git. This is a learning and portfolio project, not a production platform.
 
 ## In 30 seconds
 
@@ -79,7 +79,7 @@ No performance claims are made anywhere in this repository; nothing was benchmar
 
 ## Tech stack
 
-| Area | Phase 1 (done) | Phase 2 (planned) |
+| Area | Phase 1 (done) | Phase 2 (in progress) |
 |---|---|---|
 | Cloud | Azure (Sweden Central), Pay-As-You-Go | same |
 | Infrastructure as code | Terraform: azurerm, azapi; remote state in Azure Storage | same |
@@ -126,8 +126,9 @@ A **new**, long-lived private AKS cluster, again with **Bring Your Own CNI and u
 | Terraform remote-state bootstrap | ✅ Done |
 | Phase 1: BYOCNI sandbox and Cilium experiments | ✅ Done |
 | Phase 2 design (ADRs 0001–0006) | ✅ Done |
-| Phase 2: private BYOCNI platform cluster, Bastion, ACR, DNS (Terraform `platform/infra`) | Code written, not deployed |
-| Argo CD bootstrap and self-management handover | Planned |
+| Phase 2: private BYOCNI platform cluster, Bastion, ACR, DNS (Terraform `platform/infra`) | ✅ Deployed (2026-12-04) |
+| Cilium 1.20.5 with kube-proxy replacement and WireGuard, verified by packet capture | ✅ Done |
+| Argo CD bootstrap and self-management handover | ✅ Done (Terraform bootstrap state empty) |
 | Ingress, TLS and DNS | Planned |
 | Managed Azure dependencies and Workload ID | Planned |
 | Application deployment | Planned |

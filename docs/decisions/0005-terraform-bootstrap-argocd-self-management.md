@@ -38,6 +38,18 @@ Nothing schedules on a BYOCNI cluster before a CNI exists, and Argo CD can't ins
 
 > **Correction (2026-12-03):** an earlier version of this ADR said the empty bootstrap root "can be re-applied unchanged" to rebuild a lost cluster. That's wrong. After the handover its configuration holds only `removed` blocks, which create nothing. Recovery uses the tagged Day-0 revision instead.
 
+## Outcome (2026-12-04)
+
+The handover was carried out on the platform cluster:
+- Argo CD adopted the root Application, then `cilium` and `argocd`.
+- A drift test (scaling `cilium-operator`) was reverted from Git.
+- The `removed` plan read "will no longer be managed by Terraform, but will not be destroyed", with 0 to destroy, and the bootstrap state is now empty.
+- Deleting the `cilium` Application object left the CNI untouched; the root re-created it, and it re-adopted the same objects without restarts.
+
+Two differences surfaced in the diffs before syncing:
+- **Helm engine:** the Terraform Helm provider (3.3.0, Helm SDK v3.20.2) rendered `--k8s-api-server-urls=` from the chart's null default `k8s.apiServerURLs: ~`. Argo CD 3.6.3 (Helm v4.3.2) doesn't. Adopting removed the empty flag, which rolled the Cilium DaemonSet once (both agents, `maxUnavailable: 2`). **Same chart and values aren't enough; the Helm engine is part of parity.** Compare against `helm get manifest`, not only a local `helm template`.
+- **Root Application:** the stored object drops the default `directory.recurse: false`. The redundant line was removed from Git to avoid a permanent diff.
+
 ## Evidence
 
 - Argo CD 3.6 docs: *Helm* (rendering with `helm template`, hook mapping), *Resource tracking* (annotation default), *Multiple sources* (`$values`), *Sync options* (`Prune=false`, `Delete=false`), *App deletion* (finalizers).

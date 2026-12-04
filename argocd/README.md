@@ -1,6 +1,6 @@
 # Argo CD
 
-GitOps configuration for the platform cluster. The Day-0 Applications (`root`, `cilium`, `argocd`) and their values files exist; nothing is deployed yet. The design is recorded in [ADR 0005](../docs/decisions/0005-terraform-bootstrap-argocd-self-management.md).
+GitOps configuration for the platform cluster. Since 2026-12-04, Argo CD manages Cilium, itself and the root Application from this directory (Synced/Healthy, manual sync). Terraform's Day-0 install has been handed over. The design is recorded in [ADR 0005](../docs/decisions/0005-terraform-bootstrap-argocd-self-management.md).
 
 ## Layout
 

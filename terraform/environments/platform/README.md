@@ -2,7 +2,10 @@
 
 The long-lived platform cluster: a **private AKS cluster with Bring Your Own CNI**, on which upstream **Cilium 1.20.5** (kube-proxy replacement, WireGuard, Hubble, Gateway API) is installed by Terraform on Day 0 and then managed by Argo CD. The API server is reached only through **Azure Bastion**.
 
-> **Status (2026-12-03):** the `infra/` and `bootstrap/` roots are written and pass `terraform validate`; the Cilium and Argo CD values render cleanly with `helm template`. Nothing is deployed yet.
+> **Status (2026-12-04): deployed.**
+> - `infra/` is applied: 25 resources, 28 min.
+> - `bootstrap/` installed Cilium 1.20.5, Argo CD 3.6.3 and the root Application (3 min), then **handed them over to Argo CD**. Its state is now empty; the Day-0 configuration is kept at tag `platform-day0`.
+> - Verified on the cluster: kube-proxy absent, Cilium kube-proxy replacement active, WireGuard encrypting cross-node pod traffic (packet captures), Hubble flows.
 
 Decisions behind this design: [ADR 0002](../../../docs/decisions/0002-byocni-upstream-cilium.md) (BYOCNI + upstream Cilium), [0003](../../../docs/decisions/0003-azure-bastion-native-client-access.md) (Bastion), [0004](../../../docs/decisions/0004-cilium-gateway-api-not-agc.md) (Cilium Gateway API, no AGC), [0005](../../../docs/decisions/0005-terraform-bootstrap-argocd-self-management.md) (two roots and the Argo CD handover), [0006](../../../docs/decisions/0006-node-sizing-and-quota.md) (node size and quota).
 
@@ -161,7 +164,7 @@ terraform init && terraform plan -out=tfplan      # expect 3 to add; the precond
 terraform apply tfplan
 ```
 
-[`main.tf`](bootstrap/main.tf) installs `cilium/cilium` 1.20.5 and `argo/argo-cd` 10.20.0 with the values files under [`argocd/values/`](../../../argocd/values/), then applies [`argocd/apps/root.yaml`](../../../argocd/apps/root.yaml) unchanged. The handover to Argo CD is described in [`argocd/`](../../../argocd/README.md) and [ADR 0005](../../../docs/decisions/0005-terraform-bootstrap-argocd-self-management.md). Before it, tag the Day-0 revision (`git tag platform-day0`): that revision is what recovery re-applies on a new cluster.
+On Day 0, `main.tf` (now kept at tag `platform-day0`) installed `cilium/cilium` 1.20.5 and `argo/argo-cd` 10.20.0 with the values files under [`argocd/values/`](../../../argocd/values/), then applied [`argocd/apps/root.yaml`](../../../argocd/apps/root.yaml) unchanged. After the handover the root holds only [`removed.tf`](bootstrap/removed.tf). The handover to Argo CD is described in [`argocd/`](../../../argocd/README.md) and [ADR 0005](../../../docs/decisions/0005-terraform-bootstrap-argocd-self-management.md). Before it, tag the Day-0 revision (`git tag platform-day0`): that revision is what recovery re-applies on a new cluster.
 
 ## Daily operations
 
