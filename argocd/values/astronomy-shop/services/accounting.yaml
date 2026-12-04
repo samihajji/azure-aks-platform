@@ -2,11 +2,41 @@
 # ServiceAccount (federated identity subject
 # system:serviceaccount:astronomy-shop:accounting).
 # Target: PostgreSQL Flexible Server and Event Hubs (Kafka) replace astronomy-db and kafka.
-# For now: upstream image 3.1.0-accounting and upstream settings (in-cluster
-# dependencies). The ACR image and the Entra settings come with the rollout.
+# Runs our image (opt-in Entra auth) with the managed service's endpoint and
+# DB_AUTH/KAFKA_AUTH/REDIS_AUTH=entra; nothing secret in the pod spec.
 serviceAccount:
   create: true
   name: accounting
 components:
   accounting:
     enabled: true
+    imageOverride:
+      # Built by .github/workflows/astronomy-shop.yml from commit 6ad2a9f8dc9723154114835e1087ba631bc46aaa.
+      repository: crplatformsdc.azurecr.io/astronomy-shop/accounting
+      tag: "6ad2a9f8dc9723154114835e1087ba631bc46aaa"
+    podLabels:
+      azure.workload.identity/use: "true" # AKS Workload ID webhook: projected token + AZURE_* env
+    envOverrides:
+      # Client ID of this service's ASO-managed identity (the webhook keeps a
+      # value that is already set; the ServiceAccount carries no annotation).
+      - name: AZURE_CLIENT_ID
+        valueFrom:
+          configMapKeyRef:
+            name: accounting-identity
+            key: clientId
+      - name: DB_AUTH
+        value: entra
+      - name: DB_HOST
+        value: psql-platform-sdc-2dab76.postgres.database.azure.com
+      - name: DB_NAME
+        value: astronomy_db
+      - name: DB_USER
+        value: id-accounting # PostgreSQL role (app/postgres/astronomy-db-entra.sql)
+      - name: DB_SSLMODE
+        value: require
+      - name: DB_CONNECTION_STRING # upstream demo password: unused with DB_AUTH=entra
+        value: ""
+      - name: KAFKA_AUTH
+        value: entra
+      - name: KAFKA_ADDR
+        value: evhns-platform-sdc-2dab76.servicebus.windows.net:9093 # Event Hubs Kafka endpoint (SASL_SSL, OAUTHBEARER)

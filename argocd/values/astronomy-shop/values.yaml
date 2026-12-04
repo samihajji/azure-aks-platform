@@ -25,6 +25,9 @@ components:
   telemetry-docs: {enabled: false} # 100Mi
   opamp-server: {enabled: false}   # 65Mi, collector remote management UI
   # firepit (profiles UI) is already off upstream.
+  kafka: {enabled: false}
+  astronomy-db: {enabled: false}
+  valkey-cart: {enabled: false}
 
   frontend:
     envOverrides:
@@ -41,8 +44,9 @@ components:
       - name: LOCUST_BROWSER_TRAFFIC_ENABLED
         value: "false"
 
-# In-cluster temporary dependencies (kafka, astronomy-db, valkey-cart) stay
-# enabled until the managed services replace them.
+# Replaced by Azure managed services (Terraform platform/infra; Entra auth):
+# valkey-cart -> Azure Managed Redis, astronomy-db -> PostgreSQL Flexible
+# Server, kafka -> Event Hubs (Kafka endpoint).
 
 opentelemetry-collector:
   # One gateway collector instead of a daemonset per node; the node-level
@@ -65,6 +69,10 @@ opentelemetry-collector:
     service:
       extensions: [health_check]
       pipelines:
+        metrics:
+          # Upstream also scrapes the in-cluster Kafka (kafkametrics); Event
+          # Hubs exposes no Kafka admin metrics endpoint for it.
+          receivers: [otlp, span_metrics, prometheus/ad]
         logs:
           exporters: [debug]
         profiles:

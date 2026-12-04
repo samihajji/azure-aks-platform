@@ -2,11 +2,29 @@
 # ServiceAccount (federated identity subject
 # system:serviceaccount:astronomy-shop:cart).
 # Target: Azure Managed Redis (access policy) replaces valkey-cart.
-# For now: upstream image 3.1.0-cart and upstream settings (in-cluster
-# dependencies). The ACR image and the Entra settings come with the rollout.
+# Runs our image (opt-in Entra auth) with the managed service's endpoint and
+# DB_AUTH/KAFKA_AUTH/REDIS_AUTH=entra; nothing secret in the pod spec.
 serviceAccount:
   create: true
   name: cart
 components:
   cart:
     enabled: true
+    imageOverride:
+      # Built by .github/workflows/astronomy-shop.yml from commit e36064aded1587444296e59a5f80d228552f4f9e.
+      repository: crplatformsdc.azurecr.io/astronomy-shop/cart
+      tag: "e36064aded1587444296e59a5f80d228552f4f9e"
+    podLabels:
+      azure.workload.identity/use: "true" # AKS Workload ID webhook: projected token + AZURE_* env
+    envOverrides:
+      # Client ID of this service's ASO-managed identity (the webhook keeps a
+      # value that is already set; the ServiceAccount carries no annotation).
+      - name: AZURE_CLIENT_ID
+        valueFrom:
+          configMapKeyRef:
+            name: cart-identity
+            key: clientId
+      - name: REDIS_AUTH
+        value: entra
+      - name: VALKEY_ADDR
+        value: amr-platform-sdc-2dab76.swedencentral.redis.azure.net:10000 # Azure Managed Redis (TLS, private endpoint)

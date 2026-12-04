@@ -2,11 +2,29 @@
 # ServiceAccount (federated identity subject
 # system:serviceaccount:astronomy-shop:checkout).
 # Target: Event Hubs (Kafka) replaces kafka: it produces the orders topic.
-# For now: upstream image 3.1.0-checkout and upstream settings (in-cluster
-# dependencies). The ACR image and the Entra settings come with the rollout.
+# Runs our image (opt-in Entra auth) with the managed service's endpoint and
+# DB_AUTH/KAFKA_AUTH/REDIS_AUTH=entra; nothing secret in the pod spec.
 serviceAccount:
   create: true
   name: checkout
 components:
   checkout:
     enabled: true
+    imageOverride:
+      # Built by .github/workflows/astronomy-shop.yml from commit e36064aded1587444296e59a5f80d228552f4f9e.
+      repository: crplatformsdc.azurecr.io/astronomy-shop/checkout
+      tag: "e36064aded1587444296e59a5f80d228552f4f9e"
+    podLabels:
+      azure.workload.identity/use: "true" # AKS Workload ID webhook: projected token + AZURE_* env
+    envOverrides:
+      # Client ID of this service's ASO-managed identity (the webhook keeps a
+      # value that is already set; the ServiceAccount carries no annotation).
+      - name: AZURE_CLIENT_ID
+        valueFrom:
+          configMapKeyRef:
+            name: checkout-identity
+            key: clientId
+      - name: KAFKA_AUTH
+        value: entra
+      - name: KAFKA_ADDR
+        value: evhns-platform-sdc-2dab76.servicebus.windows.net:9093 # Event Hubs Kafka endpoint (SASL_SSL, OAUTHBEARER)
