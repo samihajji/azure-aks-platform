@@ -1,0 +1,10 @@
+# Entra workload identity of the shop's product-catalog service (ServiceAccount
+# astronomy-shop/product-catalog, from release astronomy-shop-product-catalog).
+# Data access: PostgreSQL role "id-product-catalog" (SQL, not ARM: created by
+# pgaadauth_create_principal_with_oid, see app/postgres/). No Azure role.
+identity:
+  name: product-catalog
+  namespace: astronomy-shop
+  serviceAccount: product-catalog
+clusterOidc:
+  create: false

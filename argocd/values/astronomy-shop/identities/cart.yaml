@@ -1,0 +1,14 @@
+# Entra workload identity of the shop's cart service (ServiceAccount
+# astronomy-shop/cart, from release astronomy-shop-cart).
+# Data access: Azure Managed Redis, built-in access policy "default".
+identity:
+  name: cart
+  namespace: astronomy-shop
+  serviceAccount: cart
+clusterOidc:
+  create: true
+redisAccessPolicies:
+  - name: redis-default
+    azureName: cart
+    databaseId: /subscriptions/fd19f3b9-17fc-4a38-8356-015e2d33187b/resourceGroups/rg-platform-sdc/providers/Microsoft.Cache/redisEnterprise/amr-platform-sdc-2dab76/databases/default
+    accessPolicyName: default

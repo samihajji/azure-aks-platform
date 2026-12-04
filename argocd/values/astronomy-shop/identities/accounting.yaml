@@ -1,0 +1,14 @@
+# Entra workload identity of the shop's accounting service (ServiceAccount
+# astronomy-shop/accounting, from release astronomy-shop-accounting).
+# Data access: PostgreSQL role "id-accounting" (SQL), and reads the orders
+# topic (Event Hubs Data Receiver on hub "orders" only).
+identity:
+  name: accounting
+  namespace: astronomy-shop
+  serviceAccount: accounting
+clusterOidc:
+  create: false
+roleAssignments:
+  - name: orders-receiver
+    roleDefinitionId: a638d3c7-ab3a-418d-83e6-5f17a39d4fde # Azure Event Hubs Data Receiver
+    scope: /subscriptions/fd19f3b9-17fc-4a38-8356-015e2d33187b/resourceGroups/rg-platform-sdc/providers/Microsoft.EventHub/namespaces/evhns-platform-sdc-2dab76/eventhubs/orders

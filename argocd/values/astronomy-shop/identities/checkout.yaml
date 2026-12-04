@@ -1,0 +1,13 @@
+# Entra workload identity of the shop's checkout service (ServiceAccount
+# astronomy-shop/checkout, from release astronomy-shop-checkout).
+# Data access: writes the orders topic (Event Hubs Data Sender on hub "orders" only).
+identity:
+  name: checkout
+  namespace: astronomy-shop
+  serviceAccount: checkout
+clusterOidc:
+  create: false
+roleAssignments:
+  - name: orders-sender
+    roleDefinitionId: 2b629674-e913-4c01-ae53-ef4638d8f975 # Azure Event Hubs Data Sender
+    scope: /subscriptions/fd19f3b9-17fc-4a38-8356-015e2d33187b/resourceGroups/rg-platform-sdc/providers/Microsoft.EventHub/namespaces/evhns-platform-sdc-2dab76/eventhubs/orders

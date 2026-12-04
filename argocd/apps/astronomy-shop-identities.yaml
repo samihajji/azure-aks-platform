@@ -1,0 +1,61 @@
+# Entra workload identities of the five shop services that use Azure data
+# services, as ASO resources rendered from argocd/charts/azure-workload-identity
+# (one source per identity). They live in namespace astronomy-shop next to the
+# ServiceAccounts they federate with, and sync before the services that use
+# their ConfigMaps (AZURE_CLIENT_ID).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: astronomy-shop-identities
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "9"
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/samihajji/azure-aks-platform.git
+      targetRevision: main
+      path: argocd/charts/azure-workload-identity
+      helm:
+        releaseName: identity-cart
+        valueFiles:
+          - $values/argocd/values/platform-identities/values-env.yaml
+          - $values/argocd/values/astronomy-shop/identities/cart.yaml
+    - repoURL: https://github.com/samihajji/azure-aks-platform.git
+      targetRevision: main
+      path: argocd/charts/azure-workload-identity
+      helm:
+        releaseName: identity-product-catalog
+        valueFiles:
+          - $values/argocd/values/platform-identities/values-env.yaml
+          - $values/argocd/values/astronomy-shop/identities/product-catalog.yaml
+    - repoURL: https://github.com/samihajji/azure-aks-platform.git
+      targetRevision: main
+      path: argocd/charts/azure-workload-identity
+      helm:
+        releaseName: identity-accounting
+        valueFiles:
+          - $values/argocd/values/platform-identities/values-env.yaml
+          - $values/argocd/values/astronomy-shop/identities/accounting.yaml
+    - repoURL: https://github.com/samihajji/azure-aks-platform.git
+      targetRevision: main
+      path: argocd/charts/azure-workload-identity
+      helm:
+        releaseName: identity-checkout
+        valueFiles:
+          - $values/argocd/values/platform-identities/values-env.yaml
+          - $values/argocd/values/astronomy-shop/identities/checkout.yaml
+    - repoURL: https://github.com/samihajji/azure-aks-platform.git
+      targetRevision: main
+      path: argocd/charts/azure-workload-identity
+      helm:
+        releaseName: identity-fraud-detection
+        valueFiles:
+          - $values/argocd/values/platform-identities/values-env.yaml
+          - $values/argocd/values/astronomy-shop/identities/fraud-detection.yaml
+    - repoURL: https://github.com/samihajji/azure-aks-platform.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: astronomy-shop
