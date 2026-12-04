@@ -8,7 +8,12 @@ identity:
   namespace: platform-ci
 federation:
   issuer: https://token.actions.githubusercontent.com
-  subject: repo:samihajji/azure-aks-platform:ref:refs/heads/main
+  # This repository issues ID-qualified ("immutable") OIDC subjects:
+  #   gh api repos/samihajji/azure-aks-platform/actions/oidc/customization/sub
+  #   -> use_immutable_subject: true, prefix repo:samihajji@137684706/azure-aks-platform@1451276885
+  # (owner and repository IDs, stable across renames). The classic
+  # repo:<owner>/<repo>:... form is rejected with AADSTS700213.
+  subject: repo:samihajji@137684706/azure-aks-platform@1451276885:ref:refs/heads/main
 roleAssignments:
   - name: acr-push
     roleDefinitionId: 8311e382-0749-4cb8-b61a-304f252e45ec # AcrPush
