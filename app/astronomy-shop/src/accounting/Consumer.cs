@@ -19,6 +19,12 @@ internal class DBContext : DbContext
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
+        if (EntraAuth.DbEnabled)
+        {
+            optionsBuilder.UseNpgsql(EntraAuth.PostgresDataSource).UseSnakeCaseNamingConvention();
+            return;
+        }
+
         var connectionString = Environment.GetEnvironmentVariable("DB_CONNECTION_STRING");
 
         optionsBuilder.UseNpgsql(connectionString).UseSnakeCaseNamingConvention();
@@ -87,7 +93,7 @@ internal class Consumer : BackgroundService
             var order = OrderResult.Parser.ParseFrom(message.Value);
             Log.OrderReceivedMessage(_logger, order);
 
-            if (_dbConnectionString == null)
+            if (_dbConnectionString == null && !EntraAuth.DbEnabled)
             {
                 return;
             }
@@ -150,7 +156,16 @@ internal class Consumer : BackgroundService
             EnableAutoCommit = true
         };
 
+        if (!EntraAuth.KafkaEnabled)
+        {
+            return new ConsumerBuilder<string, byte[]>(conf)
+                .Build();
+        }
+
+        EntraAuth.ConfigureKafka(conf);
+        var scope = EntraAuth.EventHubsScope(servers);
         return new ConsumerBuilder<string, byte[]>(conf)
+            .SetOAuthBearerTokenRefreshHandler((client, _) => EntraAuth.RefreshKafkaToken(client, scope))
             .Build();
     }
 

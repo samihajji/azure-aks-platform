@@ -9,6 +9,7 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<PackageReference Include="Azure.Identity" />
 		<PackageReference Include="Confluent.Kafka" />
 		<PackageReference Include="EFCore.NamingConventions" />
 		<PackageReference Include="Google.Protobuf" />
