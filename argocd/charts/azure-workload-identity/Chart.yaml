@@ -1,0 +1,9 @@
+apiVersion: v2
+name: azure-workload-identity
+description: >-
+  One Microsoft Entra Workload ID identity for one Kubernetes ServiceAccount,
+  declared as Azure Service Operator resources: a user-assigned managed
+  identity (its IDs exported to a ConfigMap), a federated credential trusting
+  this cluster's OIDC issuer, and least-privilege role assignments.
+type: application
+version: 0.1.0

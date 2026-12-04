@@ -1,0 +1,30 @@
+# Per-cluster facts, shared by every identity (see values-env.yaml in
+# argocd/values/platform-identities/).
+azure:
+  subscriptionId: ""
+  location: swedencentral
+  # Terraform-owned group where ASO creates the identities.
+  identitiesResourceGroup: ""
+  # Terraform-owned AKS cluster, mirrored read-only to export its OIDC issuer.
+  cluster:
+    resourceGroup: ""
+    name: ""
+
+identity:
+  # Kubernetes name of the identity resources; also used in the Azure name.
+  name: ""
+  # Namespace of the workload. Every resource below is created here, because
+  # ASO writes ConfigMaps into the namespace of the resource that exports them.
+  namespace: ""
+  # ServiceAccount the federated credential trusts.
+  serviceAccount: ""
+  # Azure resource name; defaults to id-<name>.
+  azureName: ""
+  # ConfigMap with clientId / principalId / tenantId; defaults to <name>-identity.
+  configMapName: ""
+
+# Least-privilege role assignments for this identity.
+#   - name: short label (Kubernetes resource name suffix)
+#     roleDefinitionId: built-in role GUID
+#     scope: ARM ID of the Terraform-owned resource the role applies to
+roleAssignments: []

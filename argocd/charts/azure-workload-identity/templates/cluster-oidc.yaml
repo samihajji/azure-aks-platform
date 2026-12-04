@@ -1,0 +1,25 @@
+{{- /*
+Read-only mirror of the Terraform-owned AKS cluster. ASO only issues GETs
+(reconcile-policy: skip) and exports the OIDC issuer URL to a ConfigMap in this
+namespace, so federated credentials never hard-code it.
+!! Never remove the skip annotation: with "manage", ASO would PUT this nearly
+!! empty spec over the real cluster.
+*/ -}}
+apiVersion: containerservice.azure.com/v20260501
+kind: ManagedCluster
+metadata:
+  name: {{ .Values.azure.cluster.name }}
+  namespace: {{ .Values.identity.namespace }}
+  annotations:
+    serviceoperator.azure.com/reconcile-policy: skip
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  azureName: {{ .Values.azure.cluster.name }}
+  location: {{ .Values.azure.location }}
+  owner:
+    armId: {{ include "awi.rgId" (dict "root" . "rg" .Values.azure.cluster.resourceGroup) }}
+  operatorSpec:
+    configMaps:
+      oidcIssuerProfile:
+        name: cluster-oidc
+        key: issuerUrl

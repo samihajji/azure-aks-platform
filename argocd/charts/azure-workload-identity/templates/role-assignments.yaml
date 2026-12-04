@@ -1,0 +1,27 @@
+{{- /*
+Least-privilege role assignments. The principal comes from the ConfigMap the
+identity exported; the scope is a Terraform-owned resource, referenced by ARM
+ID (ASO's documented owner.armId use: the owner isn't managed by ASO).
+namingConvention: stable derives the required GUID name deterministically.
+*/ -}}
+{{- range .Values.roleAssignments }}
+---
+apiVersion: authorization.azure.com/v1api20220401
+kind: RoleAssignment
+metadata:
+  name: {{ $.Values.identity.name }}-{{ .name }}
+  namespace: {{ $.Values.identity.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  owner:
+    armId: {{ .scope }}
+  principalIdFromConfig:
+    name: {{ include "awi.configMap" $ }}
+    key: principalId
+  principalType: ServicePrincipal
+  roleDefinitionReference:
+    armId: /subscriptions/{{ $.Values.azure.subscriptionId }}/providers/Microsoft.Authorization/roleDefinitions/{{ .roleDefinitionId }}
+  operatorSpec:
+    namingConvention: stable
+{{- end }}

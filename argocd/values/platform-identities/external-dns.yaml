@@ -1,0 +1,14 @@
+# ExternalDNS: records for Gateway HTTPRoutes in the platform zone. Its Azure
+# provider lists the zones of the configured resource group, which needs Reader
+# on that group (ExternalDNS Azure tutorial).
+identity:
+  name: external-dns
+  namespace: external-dns
+  serviceAccount: external-dns
+roleAssignments:
+  - name: dns-zone-contributor
+    roleDefinitionId: befefa01-2a29-4197-83a8-272ff33ce314 # DNS Zone Contributor
+    scope: /subscriptions/fd19f3b9-17fc-4a38-8356-015e2d33187b/resourceGroups/rg-platform-sdc/providers/Microsoft.Network/dnszones/my-azure-shop.co
+  - name: rg-reader
+    roleDefinitionId: acdd72a7-3385-48ef-bd42-f606fba81ae7 # Reader
+    scope: /subscriptions/fd19f3b9-17fc-4a38-8356-015e2d33187b/resourceGroups/rg-platform-sdc

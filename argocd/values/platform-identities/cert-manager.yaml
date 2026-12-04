@@ -1,0 +1,9 @@
+# cert-manager's ACME DNS-01 solver: TXT records in the platform zone only.
+identity:
+  name: cert-manager
+  namespace: cert-manager
+  serviceAccount: cert-manager
+roleAssignments:
+  - name: dns-zone-contributor
+    roleDefinitionId: befefa01-2a29-4197-83a8-272ff33ce314 # DNS Zone Contributor
+    scope: /subscriptions/fd19f3b9-17fc-4a38-8356-015e2d33187b/resourceGroups/rg-platform-sdc/providers/Microsoft.Network/dnszones/my-azure-shop.co

@@ -1,0 +1,8 @@
+# Per-cluster, non-secret facts shared by every workload identity.
+azure:
+  subscriptionId: "fd19f3b9-17fc-4a38-8356-015e2d33187b"
+  location: swedencentral
+  identitiesResourceGroup: rg-platform-sdc-identities
+  cluster:
+    resourceGroup: rg-platform-sdc
+    name: aks-platform-sdc

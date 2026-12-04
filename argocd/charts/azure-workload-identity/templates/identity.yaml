@@ -1,0 +1,49 @@
+{{- /*
+The user-assigned managed identity. Once Azure has created it, ASO writes its
+generated IDs into a ConfigMap in this namespace. The workload reads clientId
+as AZURE_CLIENT_ID; role assignments read principalId.
+*/ -}}
+apiVersion: managedidentity.azure.com/v1api20230131
+kind: UserAssignedIdentity
+metadata:
+  name: {{ .Values.identity.name }}
+  namespace: {{ .Values.identity.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  azureName: {{ include "awi.azureName" . }}
+  location: {{ .Values.azure.location }}
+  owner:
+    armId: {{ include "awi.rgId" (dict "root" . "rg" .Values.azure.identitiesResourceGroup) }}
+  operatorSpec:
+    configMapExpressions:
+      - name: {{ include "awi.configMap" . }}
+        key: clientId
+        value: self.status.clientId
+      - name: {{ include "awi.configMap" . }}
+        key: principalId
+        value: self.status.principalId
+      - name: {{ include "awi.configMap" . }}
+        key: tenantId
+        value: self.status.tenantId
+---
+{{- /*
+Trust: a token issued by this cluster's OIDC issuer for exactly this
+ServiceAccount can be exchanged for an Entra token of the identity above.
+*/}}
+apiVersion: managedidentity.azure.com/v1api20230131
+kind: FederatedIdentityCredential
+metadata:
+  name: {{ .Values.identity.name }}
+  namespace: {{ .Values.identity.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  owner:
+    name: {{ .Values.identity.name }}
+  audiences:
+    - api://AzureADTokenExchange
+  issuerFromConfig:
+    name: cluster-oidc
+    key: issuerUrl
+  subject: system:serviceaccount:{{ .Values.identity.namespace }}:{{ .Values.identity.serviceAccount }}
