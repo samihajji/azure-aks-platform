@@ -48,6 +48,11 @@ Both use the existing Entra-only backend `sttfstateneu001lab/tfstate` in North E
 | `bastion.tf` → [`modules/bastion`](../../modules/bastion/) | NSG with the 8 documented Bastion rules, public IP, Bastion Standard (`tunneling_enabled`, `ip_connect_enabled`) | `count = var.enable_bastion ? 1 : 0` |
 | `acr.tf` | ACR Basic (no admin user, no anonymous pull); kubelet identity *AcrPull* | Images we build; the kubelet pulls them |
 | `dns.tf` | Public DNS zone `my-azure-shop.co` | ExternalDNS and cert-manager manage records inside it later |
+| `data-network.tf` | `snet-postgres` (delegated, /28), `snet-private-endpoints` (/27), private DNS zones `privatelink.redis.azure.net`, `privatelink.servicebus.windows.net`, `platform-sdc.private.postgres.database.azure.com`, linked to the VNet | Every data service is private; pods reach them through the node |
+| `data-redis.tf` | Azure Managed Redis `Balanced_B0`, no HA, public access off, access keys off (Entra only), private endpoint | cart (`enable_redis`) |
+| `data-postgres.tf` | PostgreSQL Flexible Server `B_Standard_B1ms`, v17, VNet-integrated, password auth off, Entra admin = operator, database `astronomy_db`, `pg_stat_statements` allowed | product-catalog, accounting (`enable_postgres`) |
+| `data-eventhubs.tf` | Event Hubs Standard (Kafka endpoint), local/SAS auth off, public access off, private endpoint, hub `orders`, consumer groups | checkout, accounting, fraud-detection (`enable_eventhubs`) |
+| `identity-aso.tf` | ASO controller identity and its constrained permissions (see the file header), including Event Hubs data roles and a custom role limited to Redis access-policy assignments | ASO creates the workload identities from Git |
 
 AKS also creates `rg-platform-sdc-nodes` (VM scale set, load balancer, egress public IP, the API private DNS zone, the kubelet identity). Don't manage that group yourself.
 
@@ -177,6 +182,25 @@ On Day 0, `main.tf` (now kept at tag `platform-day0`) installed `cilium/cilium` 
 
 `az aks stop` changes power state outside Terraform. That's expected, and Terraform doesn't track it.
 
+## Managed data services: one-time database setup
+
+Terraform creates the PostgreSQL server and the empty `astronomy_db`. ASO creates the services' identities. The Entra roles for those identities, the schema and the product data are SQL with no ARM equivalent, so they're one operator step: [`app/postgres/astronomy-db-entra.sql`](../../../app/postgres/astronomy-db-entra.sql), run once as the server's Entra administrator.
+
+The server has no public endpoint, so `psql` runs in a short-lived pod in the cluster. The admin token goes in on stdin, never into the pod spec:
+
+```bash
+NS=astronomy-shop
+CATALOG_OID=$(kubectl -n $NS get cm product-catalog-identity -o jsonpath='{.data.principalId}')
+ACCOUNTING_OID=$(kubectl -n $NS get cm accounting-identity -o jsonpath='{.data.principalId}')
+PGHOST=$(terraform -chdir=terraform/environments/platform/infra output -raw postgres_fqdn)
+ADMIN=$(az ad signed-in-user show --query userPrincipalName -o tsv)
+{ az account get-access-token --resource-type oss-rdbms --query accessToken -o tsv
+  cat app/postgres/astronomy-db-entra.sql; } |
+kubectl -n $NS run pg-setup --rm -i --restart=Never --image=docker.io/library/postgres:17-alpine -- \
+  sh -c "read -r PGPASSWORD; export PGPASSWORD; psql 'host=$PGHOST dbname=postgres user=$ADMIN sslmode=require' \
+         -v ON_ERROR_STOP=1 -v catalog_oid=$CATALOG_OID -v accounting_oid=$ACCOUNTING_OID -f -"
+```
+
 ## Cost (Retail Prices API, swedencentral, 2026-11-29)
 
 | Item | Price | Billed when |
@@ -189,7 +213,7 @@ On Day 0, `main.tf` (now kept at tag `platform-day0`) installed `cilium/cilium` 
 | ACR Basic | $0.1666/day | Always |
 | Azure DNS zone | not retrieved (about $0.50 per zone per month) | Always |
 
-That comes to about **$0.71/h while working** (≈$17/day) and about **$0.05/h overnight** with the cluster stopped and Bastion removed, excluding the load balancer and DNS. The managed data services (later changes) add to the always-on cost. Budget alert: `lab-monthly-100usd`.
+That comes to about **$0.71/h while working** (≈$17/day) and about **$0.05/h overnight** with the cluster stopped and Bastion removed, excluding the load balancer and DNS. The managed data services add to the always-on cost: Managed Redis `Balanced_B0` about $0.017/h, PostgreSQL B1ms about $0.02/h plus storage (compute can be stopped), Event Hubs Standard 1 TU about $0.03/h, plus private endpoints and private DNS zones. Each can be removed with its `enable_*` toggle. Budget alert: `lab-monthly-100usd`.
 
 ## Limitations and support boundary
 
