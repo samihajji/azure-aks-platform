@@ -42,6 +42,6 @@ resource "azurerm_subnet" "bastion" {
   address_prefixes     = [var.bastion_subnet_prefix]
 }
 
-# Reserved, created with the managed data services in a later change:
+# The data-service subnets live in data-network.tf (created by the enable_* toggles):
 #   snet-postgres           10.50.2.0/28  delegated to Microsoft.DBforPostgreSQL/flexibleServers
 #   snet-private-endpoints  10.50.3.0/27

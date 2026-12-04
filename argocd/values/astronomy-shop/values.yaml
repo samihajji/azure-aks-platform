@@ -16,7 +16,7 @@ components:
   checkout: {enabled: false}
   product-catalog: {enabled: false}
 
-  # Trimmed (ADR 0006): the AI stack and demo extras. Memory, not CPU, is the
+  # Trimmed (ADR 0001; sizing in ADR 0006): the AI stack and demo extras. Memory, not CPU, is the
   # constraint on 2 x 16 GiB nodes.
   agent: {enabled: false}          # 500Mi, needs an LLM endpoint
   chatbot: {enabled: false}        # 500Mi, front end of the agent

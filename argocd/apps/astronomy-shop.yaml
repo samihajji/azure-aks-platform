@@ -1,6 +1,6 @@
 # The OpenTelemetry Astronomy Shop (ADR 0001): community chart
 # opentelemetry-demo 0.42.8 with our values, plus the namespace and the public
-# HTTPRoutes. The five services with their own identity are separate releases
+# HTTPRoutes. The four services with their own identity are separate releases
 # (astronomy-shop-<service>.yaml).
 apiVersion: argoproj.io/v1alpha1
 kind: Application

@@ -1,5 +1,5 @@
 # Astronomy Shop service "product-catalog" as its own release of the same chart, so it
-# runs on its own ServiceAccount (and later its own Entra workload identity).
+# runs on its own ServiceAccount and Entra workload identity.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

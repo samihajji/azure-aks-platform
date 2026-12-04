@@ -10,8 +10,8 @@
 # role assignments is split per scope and constrained by ABAC conditions to the
 # specific roles each scope needs, granted to service principals only
 # (Microsoft Learn: "Examples to delegate Azure role assignment management with
-# conditions"). Extend the role lists when new scopes are added (Event Hubs,
-# Managed Redis).
+# conditions"). Event Hubs joins the delegation when enabled; Managed Redis
+# access policies aren't RBAC and use the custom role at the end of this file.
 
 locals {
   aso_namespace       = "azureserviceoperator-system"
@@ -113,8 +113,9 @@ resource "azurerm_role_assignment" "aso_identities" {
   description          = "ASO: manage workload identities and federated credentials."
 }
 
-# Read-only mirrors (reconcile-policy: skip) of Terraform-owned resources:
-# the ManagedCluster (OIDC issuer export), the DNS zone and the registry.
+# GETs on Terraform-owned resources: the read-only ManagedCluster mirror
+# (reconcile-policy: skip, OIDC issuer export) and the owners that ASO
+# resources reference by ARM ID (DNS zone, registry).
 resource "azurerm_role_assignment" "aso_reader" {
   scope                = azurerm_resource_group.this.id
   role_definition_name = "Reader"
