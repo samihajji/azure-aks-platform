@@ -51,6 +51,9 @@ fun main() {
         exitProcess(1)
     }
     props[BOOTSTRAP_SERVERS_CONFIG] = bootstrapServers
+    if (isEntraAuth(System.getenv("KAFKA_AUTH"))) {
+        props.putAll(entraKafkaProperties())
+    }
     val consumer = KafkaConsumer<String, ByteArray>(props).apply {
         subscribe(listOf(topic))
     }

@@ -37,6 +37,10 @@ dependencies {
     testImplementation(kotlin("test"))
     implementation(kotlin("script-runtime"))
     implementation("org.apache.kafka:kafka-clients:4.3.1")
+    implementation("com.azure:azure-identity:1.19.0") {
+        exclude(group = "com.azure", module = "azure-core-http-netty")
+    }
+    implementation("com.azure:azure-core-http-jdk-httpclient:1.3.0")
     implementation("com.google.api.grpc:proto-google-common-protos:2.76.0")
     implementation("io.grpc:grpc-protobuf:${grpcVersion}")
     implementation("io.grpc:grpc-stub:${grpcVersion}")
