@@ -1,0 +1,39 @@
+# Let's Encrypt ACME issuers solving DNS-01 in the Azure DNS zone.
+# Authentication: cert-manager's ambient Microsoft Entra Workload ID (no
+# clientID here: cert-manager then uses WorkloadIdentityCredential, which reads
+# AZURE_CLIENT_ID from the ConfigMap ASO exported). DNS-01 doesn't depend on
+# the Gateway being reachable, and it's the only way to get a wildcard.
+# No e-mail: optional for ACME, and kept out of a public repository.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-staging
+spec:
+  acme:
+    server: https://acme-staging-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-staging-account-key
+    solvers:
+      - dns01:
+          azureDNS:
+            environment: AzurePublicCloud
+            subscriptionID: fd19f3b9-17fc-4a38-8356-015e2d33187b
+            resourceGroupName: rg-platform-sdc
+            hostedZoneName: my-azure-shop.co
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-prod
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-prod-account-key
+    solvers:
+      - dns01:
+          azureDNS:
+            environment: AzurePublicCloud
+            subscriptionID: fd19f3b9-17fc-4a38-8356-015e2d33187b
+            resourceGroupName: rg-platform-sdc
+            hostedZoneName: my-azure-shop.co

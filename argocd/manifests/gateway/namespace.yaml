@@ -1,0 +1,5 @@
+# The platform-owned namespace of the shared public Gateway.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gateway

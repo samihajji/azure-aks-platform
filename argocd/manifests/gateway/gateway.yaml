@@ -1,0 +1,53 @@
+# The shared public Gateway, implemented by Cilium (GatewayClass "cilium").
+# Cilium creates a Service of type LoadBalancer for it; the AKS cloud provider
+# adds a public frontend on the cluster's Standard Load Balancer. Envoy
+# terminates TLS here; backends receive plain HTTP inside the cluster
+# (cross-node hops are WireGuard-encrypted).
+#
+# Routes may attach only from namespaces labelled
+# gateway.my-azure-shop.co/public: "true", so publishing something is an
+# explicit, reviewed decision.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: public
+  namespace: gateway
+spec:
+  gatewayClassName: cilium
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https-apex
+      protocol: HTTPS
+      port: 443
+      hostname: my-azure-shop.co
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: my-azure-shop-co-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              gateway.my-azure-shop.co/public: "true"
+    - name: https-subdomains
+      protocol: HTTPS
+      port: 443
+      hostname: "*.my-azure-shop.co"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: my-azure-shop-co-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              gateway.my-azure-shop.co/public: "true"
