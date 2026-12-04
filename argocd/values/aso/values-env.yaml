@@ -1,0 +1,9 @@
+# Per-cluster, non-secret facts for ASO on the platform cluster (the documented
+# bootstrap exception: ASO can't create the identity it authenticates with).
+# Sources:
+#   azureClientID:       terraform -chdir=terraform/environments/platform/infra output -raw aso_controller_client_id
+#   azureTenantID:       az account show --query tenantId -o tsv
+#   azureSubscriptionID: az account show --query id -o tsv
+azureClientID: "ea523ed8-cd0c-4e70-bb82-03c7871106b0"
+azureTenantID: "c1797828-f1cc-4b08-b8e9-30d35d3ce9b4"
+azureSubscriptionID: "fd19f3b9-17fc-4a38-8356-015e2d33187b"

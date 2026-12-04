@@ -1,0 +1,38 @@
+# Azure Service Operator: workload identities, federated credentials and role
+# assignments declared in Git, reconciled into Azure. Needs cert-manager (its
+# webhook certificates). Its own identity is the Terraform-owned exception
+# (terraform/environments/platform/infra/identity-aso.tf).
+#
+# ASO installs its CRDs itself at startup (crdPattern), so Argo CD neither
+# tracks nor prunes them. Webhook configurations get the AKS admissions
+# enforcer's selectors, hence RespectIgnoreDifferences.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: aso
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  sources:
+    - repoURL: https://raw.githubusercontent.com/Azure/azure-service-operator/main/v2/charts
+      chart: azure-service-operator
+      targetRevision: 2.22.0
+      helm:
+        releaseName: aso2
+        valueFiles:
+          - $values/argocd/values/aso/values.yaml
+          - $values/argocd/values/aso/values-env.yaml
+    - repoURL: https://github.com/samihajji/azure-aks-platform.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: azureserviceoperator-system
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+      - Delete=false

@@ -1,0 +1,19 @@
+# Azure Service Operator v2.22.0 (chart azure-service-operator 2.22.0).
+# Audit the defaults with:
+#   helm show values azure-service-operator --repo https://raw.githubusercontent.com/Azure/azure-service-operator/main/v2/charts --version 2.22.0
+#
+# ASO manages the platform's workload identities from Git: user-assigned
+# identities, federated credentials and role assignments. Terraform-owned
+# resources appear only as read-only mirrors (reconcile-policy: skip).
+
+# Authenticate as the Terraform-created controller identity through Workload
+# ID (federated credential subject:
+# system:serviceaccount:azureserviceoperator-system:azureserviceoperator-default).
+# Its client ID, tenant and subscription are per-cluster facts in values-env.yaml.
+useWorkloadIdentityAuth: true
+
+# ASO ships no CRDs in the chart: the operator installs, at startup, only the
+# CRDs matching this pattern (and always upgrades existing ones). Keep it to
+# what the platform uses; every CRD costs API-server and operator memory.
+crdPattern: >-
+  managedidentity.azure.com/UserAssignedIdentity;managedidentity.azure.com/FederatedIdentityCredential;authorization.azure.com/RoleAssignment;containerservice.azure.com/ManagedCluster
