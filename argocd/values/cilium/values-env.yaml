@@ -2,4 +2,4 @@
 # Fill in after `terraform apply` in terraform/environments/platform/infra:
 #   terraform output -raw aks_private_fqdn
 # The bootstrap root refuses to install Cilium while this is a placeholder.
-k8sServiceHost: "REPLACE-WITH-AKS-PRIVATE-FQDN"
+k8sServiceHost: "aks-platform-sdc-8ho06fnc.c4053a69-9d10-41d9-9f7c-b83a6cd22e1d.privatelink.swedencentral.azmk8s.io"
