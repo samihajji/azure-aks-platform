@@ -1,0 +1,32 @@
+# Kubernetes Gateway API CRDs (standard channel), the version Cilium 1.20.5's
+# docs pin (Documentation/conf.py: gateway_api_version = 'v1.6.3'). Cilium's
+# Gateway API controller only starts when these exist, so they're installed
+# before `gatewayAPI.enabled` is set in the Cilium values (ADR 0004).
+#
+# Consumed straight from the upstream repository at the pinned tag; nothing is
+# vendored. CRDs are cluster-wide and long-lived:
+# - ServerSideApply=true: CRDs are too large for client-side apply's
+#   last-applied-configuration annotation.
+# - Prune=false / Delete=false: Argo CD never removes them, even if this
+#   Application or a file disappears (removing a CRD deletes every object of
+#   that kind).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gateway-api-crds
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/kubernetes-sigs/gateway-api.git
+    targetRevision: v1.6.3
+    path: config/crd/standard
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    syncOptions:
+      - ServerSideApply=true
+      - Prune=false
+      - Delete=false
