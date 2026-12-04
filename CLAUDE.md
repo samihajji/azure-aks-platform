@@ -10,7 +10,7 @@ This file is the authoritative guide for working in this repository. Where it co
 - Subscription: **Pay-As-You-Go** (upgraded from Free Trial; credit until 2026-12-09). Regional quota is 10 vCPU and family quotas vary. Check `az vm list-usage` and `az vm list-skus` before choosing any size. Budget alert: `lab-monthly-100usd`.
 - It's a cost-conscious lab, not a production platform.
 - **Story of the repo:** Phase 1 (the Cilium sandbox, conceptually "phase 0") was built to understand upstream Cilium/eBPF on AKS BYOCNI. Phase 2 (the platform) builds a full platform on that same upstream Cilium foundation: understand the technology first, then build around it. Both live in this repo on purpose: the sandbox shows depth, the platform shows breadth, and the platform reuses the sandbox's foundation (state backend, Terraform conventions, Cilium values and lessons, policy manifests).
-- **Status:** Phase 1 is complete and was destroyed on 2026-11-17. Phase 2's plan was approved on 2026-11-29 (ADRs 0001–0006 in `docs/decisions/`). On 2026-12-04 the platform cluster was deployed (`platform/infra`), bootstrapped, and handed over to Argo CD (the `platform/bootstrap` state is empty). Add-ons and the workload come next. See `README.md` → Roadmap.
+- **Status:** Phase 1 is complete and was destroyed on 2026-11-17. Phase 2's plan was approved on 2026-11-29 (ADRs 0001–0006 in `docs/decisions/`). On 2026-12-04 the platform cluster was deployed (`platform/infra`), bootstrapped, and handed over to Argo CD (the `platform/bootstrap` state is empty). The same day, the add-ons (Gateway API, cert-manager, ASO, ExternalDNS) and the Astronomy Shop went live, with Managed Redis, PostgreSQL and Event Hubs on Entra-only auth. Next: network policies, ADRs for ASO, data services and routing, and the plan-only Terraform workflow. See `README.md` → Roadmap.
 - **Handoff notes** for a fresh session: `memory/HANDOFF-cilium-sandbox-to-platform.md` (local, git-ignored).
 - Local-only learning notes (`docs/cilium/*.md` except the README, `docs/cilium/evidence/`, `docs/architecture/*.md` except the README, `docs/platform/*.md` except the README, `docs/platform/evidence/`) are git-ignored on purpose. Don't commit them. The Phase 2 journal is `docs/platform/platform-lab-runthrough.md` (local): append to it at every step.
 
@@ -72,7 +72,7 @@ Don't reintroduce out-of-scope items, even if older notes mention them, unless t
 
 ## 6. The workload: OpenTelemetry Astronomy Shop
 
-- **Chosen** (ADR 0001): release **3.1.0**, deployed with the community chart `opentelemetry-demo` **0.42.8** and our own values. The source will be imported into `app/astronomy-shop/` from the upstream tag with `git subtree --squash`.
+- **Chosen** (ADR 0001): release **3.1.0**, deployed with the community chart `opentelemetry-demo` **0.42.8** and our own values. The source is imported into `app/astronomy-shop/` from the upstream tag with `git subtree --squash`. Not deployed: the AI stack (agent, chatbot, MCP) and fraud-detection (owner decision, 2026-12-04).
 - Run a **trimmed** component set (no AI stack, no OpenSearch). Memory, not vCPU, is the constraint on 2 × 16 GiB nodes (ADR 0006).
 - Only modified services are rebuilt into ACR; all others use the upstream `3.1.0-<service>` images.
 - **For any third-party application:**
