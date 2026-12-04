@@ -31,6 +31,14 @@ spec:
           - $values/argocd/values/platform-identities/external-dns.yaml
     - repoURL: https://github.com/samihajji/azure-aks-platform.git
       targetRevision: main
+      path: argocd/charts/azure-workload-identity
+      helm:
+        releaseName: identity-github-actions-images
+        valueFiles:
+          - $values/argocd/values/platform-identities/values-env.yaml
+          - $values/argocd/values/platform-identities/github-actions-images.yaml
+    - repoURL: https://github.com/samihajji/azure-aks-platform.git
+      targetRevision: main
       ref: values
   destination:
     server: https://kubernetes.default.svc

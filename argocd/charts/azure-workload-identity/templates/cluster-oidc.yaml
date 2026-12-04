@@ -5,6 +5,7 @@ namespace, so federated credentials never hard-code it.
 !! Never remove the skip annotation: with "manage", ASO would PUT this nearly
 !! empty spec over the real cluster.
 */ -}}
+{{- if not .Values.federation.issuer }}
 apiVersion: containerservice.azure.com/v20260501
 kind: ManagedCluster
 metadata:
@@ -23,3 +24,4 @@ spec:
       oidcIssuerProfile:
         name: cluster-oidc
         key: issuerUrl
+{{- end }}

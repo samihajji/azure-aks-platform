@@ -23,6 +23,18 @@ identity:
   # ConfigMap with clientId / principalId / tenantId; defaults to <name>-identity.
   configMapName: ""
 
+# Who may use this identity. Defaults: this cluster's OIDC issuer (read from
+# the ManagedCluster mirror) and system:serviceaccount:<namespace>:<serviceAccount>.
+# Set both for an external workload, e.g. GitHub Actions:
+#   issuer:  https://token.actions.githubusercontent.com
+#   subject: repo:<owner>/<repo>:ref:refs/heads/main
+federation:
+  issuer: ""
+  subject: ""
+
+# Create the namespace (for identities whose workload doesn't run in-cluster).
+createNamespace: false
+
 # Least-privilege role assignments for this identity.
 #   - name: short label (Kubernetes resource name suffix)
 #     roleDefinitionId: built-in role GUID

@@ -43,7 +43,11 @@ spec:
     name: {{ .Values.identity.name }}
   audiences:
     - api://AzureADTokenExchange
+  {{- if .Values.federation.issuer }}
+  issuer: {{ .Values.federation.issuer }}
+  {{- else }}
   issuerFromConfig:
     name: cluster-oidc
     key: issuerUrl
-  subject: system:serviceaccount:{{ .Values.identity.namespace }}:{{ .Values.identity.serviceAccount }}
+  {{- end }}
+  subject: {{ default (printf "system:serviceaccount:%s:%s" .Values.identity.namespace .Values.identity.serviceAccount) .Values.federation.subject }}

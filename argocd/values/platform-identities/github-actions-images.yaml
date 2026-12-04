@@ -1,0 +1,15 @@
+# GitHub Actions image builds (.github/workflows/astronomy-shop.yml): push the
+# shop images we modify to the platform registry, nothing else. Federated with
+# GitHub's OIDC issuer, only for workflow runs on main of this repository; pull
+# requests build and test without any Azure access.
+createNamespace: true
+identity:
+  name: github-actions-images
+  namespace: platform-ci
+federation:
+  issuer: https://token.actions.githubusercontent.com
+  subject: repo:samihajji/azure-aks-platform:ref:refs/heads/main
+roleAssignments:
+  - name: acr-push
+    roleDefinitionId: 8311e382-0749-4cb8-b61a-304f252e45ec # AcrPush
+    scope: /subscriptions/fd19f3b9-17fc-4a38-8356-015e2d33187b/resourceGroups/rg-platform-sdc/providers/Microsoft.ContainerRegistry/registries/crplatformsdc
