@@ -11,6 +11,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"fmt"
 	"log/slog"
 	"net"
@@ -65,25 +66,38 @@ func init() {
 }
 
 func initDatabase() error {
+	var connector driver.Connector
 	connStr := os.Getenv("DB_CONNECTION_STRING")
-	if connStr == "" {
+	if isEntraAuth(os.Getenv("DB_AUTH")) {
+		var err error
+		connector, connStr, err = newEntraConnector()
+		if err != nil {
+			return fmt.Errorf("failed to configure Microsoft Entra database authentication: %w", err)
+		}
+	} else if connStr == "" {
 		return fmt.Errorf("DB_CONNECTION_STRING environment variable not set")
 	}
 
 	dbAttrs := otelsql.WithAttributes(
 		append(otelsql.AttributesFromDSN(connStr), semconv.DBSystemNamePostgreSQL)...,
 	)
-
-	var err error
-	db, err = otelsql.Open("postgres", connStr,
+	dbOptions := []otelsql.Option{
 		dbAttrs,
 		otelsql.WithSQLCommenter(true),
 		otelsql.WithSpanOptions(otelsql.SpanOptions{
 			OmitConnResetSession: true,
 			OmitRows:             true,
-		}))
-	if err != nil {
-		return fmt.Errorf("failed to open database connection: %w", err)
+		}),
+	}
+
+	var err error
+	if connector != nil {
+		db = otelsql.OpenDB(connector, dbOptions...)
+	} else {
+		db, err = otelsql.Open("postgres", connStr, dbOptions...)
+		if err != nil {
+			return fmt.Errorf("failed to open database connection: %w", err)
+		}
 	}
 
 	reg, err = otelsql.RegisterDBStatsMetrics(db, dbAttrs)
