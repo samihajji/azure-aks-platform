@@ -15,6 +15,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Azure.Identity" />
     <PackageReference Include="Grpc.AspNetCore" />
     <PackageReference Include="Grpc.AspNetCore.HealthChecks" />
     <PackageReference Include="Grpc.Net.Client" />
@@ -30,6 +31,7 @@
     <PackageReference Include="OpenTelemetry.Resources.Container" />
     <PackageReference Include="OpenTelemetry.Resources.Host" />
     <PackageReference Include="StackExchange.Redis" />
+    <PackageReference Include="Microsoft.Azure.StackExchangeRedis" />
     <PackageReference Include="OpenFeature.Providers.Flagd" />
     <PackageReference Include="OpenFeature" />
     <PackageReference Include="OpenFeature.Hosting" />

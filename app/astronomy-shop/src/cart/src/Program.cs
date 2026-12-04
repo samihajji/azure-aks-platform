@@ -36,6 +36,7 @@ if (string.IsNullOrEmpty(valkeyAddress))
     Console.WriteLine("VALKEY_ADDR environment variable is required.");
     Environment.Exit(1);
 }
+bool useEntraAuth = cart.cartstore.ValkeyCartStore.IsEntraAuth(builder.Configuration["REDIS_AUTH"]);
 
 builder.Logging
     .AddOpenTelemetry(options => options.AddOtlpExporter())
@@ -43,7 +44,7 @@ builder.Logging
 
 builder.Services.AddSingleton<ICartStore>(x =>
 {
-    var store = new ValkeyCartStore(x.GetRequiredService<ILogger<ValkeyCartStore>>(), valkeyAddress);
+    var store = new ValkeyCartStore(x.GetRequiredService<ILogger<ValkeyCartStore>>(), valkeyAddress, useEntraAuth);
     store.Initialize();
     return store;
 });

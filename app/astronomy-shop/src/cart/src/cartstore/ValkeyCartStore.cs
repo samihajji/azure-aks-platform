@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using System.Diagnostics.Metrics;
 using System.Diagnostics;
 using System.Threading;
+using Azure.Identity;
 
 namespace cart.cartstore;
 
@@ -44,15 +45,23 @@ public class ValkeyCartStore : ICartStore
         });
     private readonly ConfigurationOptions _redisConnectionOptions;
 
-    public ValkeyCartStore(ILogger<ValkeyCartStore> logger, string valkeyAddress)
+    public ValkeyCartStore(ILogger<ValkeyCartStore> logger, string valkeyAddress, bool useEntraAuth = false)
     {
         _logger = logger;
         // Serialize empty cart into byte array.
         var cart = new Oteldemo.Cart();
         _emptyCartBytes = cart.ToByteArray();
-        _connectionString = $"{valkeyAddress},ssl=false,allowAdmin=true,abortConnect=false";
+        _connectionString = BuildConnectionString(valkeyAddress, useEntraAuth);
 
         _redisConnectionOptions = ConfigurationOptions.Parse(_connectionString);
+
+        if (useEntraAuth)
+        {
+            // Azure Managed Redis with Microsoft Entra ID: the extension acquires a token with the
+            // AKS workload identity and re-authenticates the connections before the token expires.
+            _redisConnectionOptions.ConfigureForAzureWithTokenCredentialAsync(new WorkloadIdentityCredential())
+                .GetAwaiter().GetResult();
+        }
 
         // Try to reconnect multiple times if the first retry fails.
         _redisConnectionOptions.ConnectRetry = RedisRetryNumber;
@@ -60,6 +69,14 @@ public class ValkeyCartStore : ICartStore
 
         _redisConnectionOptions.KeepAlive = 180;
     }
+
+    public static bool IsEntraAuth(string redisAuth) =>
+        string.Equals(redisAuth, "entra", StringComparison.OrdinalIgnoreCase);
+
+    public static string BuildConnectionString(string valkeyAddress, bool useEntraAuth) =>
+        useEntraAuth
+            ? $"{valkeyAddress},ssl=true,allowAdmin=true,abortConnect=false"
+            : $"{valkeyAddress},ssl=false,allowAdmin=true,abortConnect=false";
 
     public ConnectionMultiplexer GetConnection()
     {
