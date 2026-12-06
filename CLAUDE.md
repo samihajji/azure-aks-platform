@@ -25,7 +25,7 @@ This file is the authoritative guide for working in this repository. Where it co
 - Gateway API served by **Cilium's Gateway API implementation** (not Application Gateway for Containers, which can't reach pods on BYOCNI; ADR 0004), cert-manager, ExternalDNS with Azure DNS.
 - Managed Azure data services as the workload needs them: Azure Managed Redis and PostgreSQL Flexible Server first, Event Hubs (Kafka endpoint) as a stretch goal.
 - Microsoft Entra Workload ID, with **Azure Service Operator (ASO)** managing workload identities, federated credentials and role assignments from Git (owner decision, 2026-11-29).
-- Azure Container Registry and GitHub Actions with OIDC (image builds; later a plan-only Terraform workflow).
+- Azure Container Registry and GitHub Actions with OIDC (image builds; a scheduled, plan-only drift-detection workflow, documented and inactive).
 - The workload: the **OpenTelemetry Astronomy Shop** (§6, ADR 0001).
 - Upstream Cilium: network policies, WireGuard transparent encryption, Hubble. Service meshes (Cilium ztunnel, Cilium mutual auth, Istio Ambient) are documented as alternatives only, not deployed.
 

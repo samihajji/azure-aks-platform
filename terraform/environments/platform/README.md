@@ -201,6 +201,22 @@ kubectl -n $NS run pg-setup --rm -i --restart=Never --image=docker.io/library/po
          -v ON_ERROR_STOP=1 -v catalog_oid=$CATALOG_OID -v accounting_oid=$ACCOUNTING_OID -f -"
 ```
 
+## Drift detection
+
+[`.github/workflows/terraform-drift.yml`](../../../.github/workflows/terraform-drift.yml) runs a read-only `terraform plan -detailed-exitcode -lock=false` against this root on weekday mornings and reports drift in a GitHub issue labelled `drift`. It is **documented but inactive**: every job is skipped until the repository variable `DRIFT_DETECTION_ENABLED` is `true`, and it has never run.
+
+To enable it after a redeploy:
+
+1. **Plan-only identity** (a Terraform-owned bootstrap identity, not written yet):
+   - A federated credential for `main` of this repository. GitHub presents this repository's ID-based subject (`repo:<owner>@<owner-id>/<repo>@<repo-id>:ref:refs/heads/main`); check with `gh api repos/<owner>/<repo>/actions/oidc/customization/sub`.
+   - **Reader** on the subscription or the platform resource groups, and **Storage Blob Data Reader** on the `tfstate` container. `-lock=false` means it never needs to write the state lease.
+   - **Unverified:** reading the AKS cluster may also need `listClusterUserCredential` (*Azure Kubernetes Service Cluster User Role* on the cluster). Confirm with the first run.
+2. **Repository variables:** the same inputs as `terraform.tfvars` (names in the workflow header). `TF_OPERATOR_OBJECT_ID` is required: without it, `operator_object_id` falls back to the identity running Terraform, and every operator role assignment shows as drift.
+3. **Repository secret** `TF_POSTGRES_ENTRA_ADMIN_UPN` when PostgreSQL is enabled.
+4. Set `DRIFT_DETECTION_ENABLED` to `true`, then run it once by hand (`workflow_dispatch`).
+
+Drift is resolved by a person: revert the out-of-band change, or change the code and apply a reviewed plan. In-cluster drift isn't checked here: Argo CD shows it as OutOfSync.
+
 ## Cost (Retail Prices API, swedencentral, 2026-11-29)
 
 | Item | Price | Billed when |

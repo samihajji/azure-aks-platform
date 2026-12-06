@@ -727,7 +727,7 @@ flowchart LR
 
 **Verified:** the second run succeeded for all services and pushed the images to ACR.
 
-A plan-only Terraform workflow for `platform/infra` is planned; **not found** in the repository yet.
+**Drift detection** ([`.github/workflows/terraform-drift.yml`](../../.github/workflows/terraform-drift.yml), documented, not active): on weekday mornings it runs `terraform plan -detailed-exitcode -lock=false` against `platform/infra` with a plan-only OIDC identity, and never applies. Drift (exit 2) goes into the job summary and one open GitHub issue labelled `drift`, which the next clean run closes. Every job is skipped until the variable `DRIFT_DETECTION_ENABLED` is `true`. The plan-only identity (Reader, Storage Blob Data Reader on the state container) isn't written yet, so the workflow has never run. Setup steps are in the [runbook](../../terraform/environments/platform/README.md#drift-detection).
 
 ## 13. How it came together on 2026-12-04
 
@@ -774,7 +774,7 @@ Times are approximate UTC, from the recorded run.
 | Scale PostgreSQL from `GP_Standard_D2ds_v5` down to `B_Standard_B1ms` | When capacity returns |
 | ADRs still to write: WireGuard and the service-mesh alternatives, ASO for workload identities, per-cluster facts in Git, managed data services networking and authentication | Planned ([ADR index](../decisions/README.md)) |
 | Cilium network policies for the platform and the shop (including a possible L7 policy on frontend-proxy) | Planned |
-| Plan-only Terraform workflow in GitHub Actions | Planned; not found in the repository |
+| Drift-detection workflow in GitHub Actions | Written and documented, inactive: needs the plan-only identity (not written) and `DRIFT_DETECTION_ENABLED=true`; never run |
 | ABAC conditions on ASO's delegation not exercised negatively | **Unverified** |
 | ASO resources' health in Argo CD (a Lua health check on `Ready` would surface failed identities) | Open |
 | ExternalDNS Reader on the whole resource group | Broader than ideal; try a zone filter or cache setting |

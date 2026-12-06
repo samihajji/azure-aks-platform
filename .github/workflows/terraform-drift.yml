@@ -1,0 +1,140 @@
+# Scheduled drift detection for terraform/environments/platform/infra.
+#
+# STATUS: documented, not active. The platform environment was destroyed on
+# 2026-12-04, and the plan-only identity this workflow needs doesn't exist.
+# Every job is skipped until the repository variable
+# DRIFT_DETECTION_ENABLED is set to "true", so the schedule costs nothing
+# and fails nothing while the platform is down.
+#
+# What it does: `terraform plan -detailed-exitcode -lock=false` against the
+# real state and the real subscription, read-only:
+#   exit 0 -> no drift (an open drift issue is closed)
+#   exit 2 -> drift: the plan summary goes to the job summary and to one open
+#             GitHub issue labelled "drift" (created or commented on)
+#   exit 1 -> error: the run fails
+# It never applies. Drift is resolved by a human: either revert the
+# out-of-band change in Azure, or change the code and apply a reviewed plan.
+#
+# Only the infra root is checked: the bootstrap root is empty after the
+# handover, and in-cluster state is Argo CD's job (OutOfSync is its drift
+# signal). The cluster API is private, but this root never talks to it.
+#
+# To enable (see terraform/environments/platform/README.md, "Drift detection"):
+#   1. A plan-only identity (Terraform-owned bootstrap identity, CLAUDE.md
+#      section 4; not written yet) with a federated credential for this
+#      repository's main branch (note this repository's ID-based OIDC subject:
+#      repo:<owner>@<owner-id>/<repo>@<repo-id>:ref:refs/heads/main), holding:
+#        - Reader on the subscription (or on the platform resource groups)
+#        - Storage Blob Data Reader on the tfstate container
+#        - unverified: Terraform's AKS read may also need
+#          listClusterUserCredential (Azure Kubernetes Service Cluster User
+#          Role on the cluster); confirm with the first real run
+#   2. Repository variables (non-secret): DRIFT_AZURE_CLIENT_ID, AZURE_TENANT_ID,
+#      AZURE_SUBSCRIPTION_ID, TF_KUBERNETES_VERSION, TF_SYSTEM_NODE_VM_SIZE,
+#      TF_ACR_NAME, TF_DNS_ZONE_NAME, TF_ENABLE_BASTION, TF_ENABLE_REDIS,
+#      TF_ENABLE_POSTGRES, TF_ENABLE_EVENTHUBS, TF_OPERATOR_OBJECT_ID.
+#      TF_OPERATOR_OBJECT_ID is required: without it the code falls back to
+#      the identity running Terraform, and every operator role assignment
+#      would show as drift.
+#   3. Repository secret TF_POSTGRES_ENTRA_ADMIN_UPN (personal data, kept out
+#      of the logs) when PostgreSQL is enabled.
+#   4. Variable DRIFT_DETECTION_ENABLED = "true".
+name: terraform-drift
+
+on:
+  schedule:
+    - cron: "17 5 * * 1-5" # 05:17 UTC on weekdays (off the hour, less contention)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-drift
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: vars.DRIFT_DETECTION_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC token, exchanged for the plan-only identity
+      issues: write   # open, comment on or close the drift issue
+    defaults:
+      run:
+        working-directory: terraform/environments/platform/infra
+    env:
+      # azurerm provider and azurerm backend: OIDC, no client secret.
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.DRIFT_AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      # Same inputs as the operator's git-ignored terraform.tfvars.
+      TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_kubernetes_version: ${{ vars.TF_KUBERNETES_VERSION }}
+      TF_VAR_system_node_vm_size: ${{ vars.TF_SYSTEM_NODE_VM_SIZE }}
+      TF_VAR_acr_name: ${{ vars.TF_ACR_NAME }}
+      TF_VAR_dns_zone_name: ${{ vars.TF_DNS_ZONE_NAME }}
+      TF_VAR_enable_bastion: ${{ vars.TF_ENABLE_BASTION }}
+      TF_VAR_enable_redis: ${{ vars.TF_ENABLE_REDIS }}
+      TF_VAR_enable_postgres: ${{ vars.TF_ENABLE_POSTGRES }}
+      TF_VAR_enable_eventhubs: ${{ vars.TF_ENABLE_EVENTHUBS }}
+      TF_VAR_operator_object_id: ${{ vars.TF_OPERATOR_OBJECT_ID }}
+      TF_VAR_postgres_entra_admin_upn: ${{ secrets.TF_POSTGRES_ENTRA_ADMIN_UPN }}
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.15.5   # matches required_version "~> 1.15"
+          terraform_wrapper: false    # keep the real exit code for -detailed-exitcode
+
+      - name: Init (remote state, read-only use)
+        run: terraform init -lockfile=readonly
+
+      - name: Plan (no lock, no apply)
+        id: plan
+        run: |
+          set +e
+          terraform plan -lock=false -detailed-exitcode -no-color -out=drift.tfplan > plan.txt 2>&1
+          code=$?
+          set -e
+          echo "exitcode=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" = 1 ]; then cat plan.txt; exit 1; fi
+          # Only the resource lines and the summary: the full plan can contain
+          # attribute values that don't belong in an issue.
+          {
+            echo '```'
+            grep -E '^  # .* (will|must) be|^Plan:' plan.txt || true
+            echo '```'
+          } > summary.md
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report drift in an issue
+        if: steps.plan.outputs.exitcode == '2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create drift --color B60205 --description "Terraform drift detected" 2>/dev/null || true
+          body="$(printf 'Drift detected by %s\n\n' "$RUN_URL"; cat summary.md)"
+          issue=$(gh issue list --label drift --state open --json number --jq '.[0].number')
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "$body"
+          else
+            gh issue create --title "Terraform drift: platform/infra" --label drift --body "$body"
+          fi
+          exit 1 # a red run is the alert; the issue holds the details
+
+      - name: Close the drift issue when clean
+        if: steps.plan.outputs.exitcode == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          issue=$(gh issue list --label drift --state open --json number --jq '.[0].number')
+          if [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "No drift on ${{ github.run_id }}."
+          fi
